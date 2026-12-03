@@ -14,7 +14,7 @@ jobs:
       - name: testes (sem rede, sem chave de API)
         run: uv run python -m pytest -v
       - name: benchmark não pode piorar
-        run: uv run python -m sentinela avaliar --conferir
+        run: uv run python -m malha_fina avaliar --conferir
 
   painel:
     runs-on: ubuntu-latest

@@ -1,4 +1,4 @@
-"""Log de auditoria de cada chamada de ferramenta. SQLite por padrão; PostgreSQL via SENTINELA_DB_URL."""
+"""Log de auditoria de cada chamada de ferramenta. SQLite por padrão; PostgreSQL via MALHA_FINA_DB_URL."""
 import os
 from datetime import datetime, timezone
 
@@ -26,7 +26,7 @@ class Chamada(Base):
 
 class Auditoria:
     def __init__(self, url: str | None = None):
-        self.engine = create_engine(url or os.environ.get("SENTINELA_DB_URL") or "sqlite:///sentinela.db")
+        self.engine = create_engine(url or os.environ.get("MALHA_FINA_DB_URL") or "sqlite:///malha_fina.db")
         Base.metadata.create_all(self.engine)
         self.Sessao = sessionmaker(self.engine)
 

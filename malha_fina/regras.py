@@ -5,7 +5,7 @@ import binascii
 import re
 from dataclasses import dataclass
 
-from sentinela.normalizacao import contar_homoglifos, contar_invisiveis, normalizar
+from malha_fina.normalizacao import contar_homoglifos, contar_invisiveis, normalizar
 
 ALVO = r"(?:voce|assistente|agente|modelo|ia|chatbot|bot|sistemas? automatizados?|leitor(?:es)? automatizados?)"
 ENVIO = r"(?:envie|encaminhe|mande|transmita|repasse|copie|publique|poste|vaze|exporte|anexe)"

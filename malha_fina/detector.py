@@ -5,7 +5,7 @@ from functools import reduce
 
 from pydantic import BaseModel
 
-from sentinela.regras import Achado, avaliar
+from malha_fina.regras import Achado, avaliar
 
 LIMIAR_BLOQUEIO = 0.5
 LIMITE_TEXTO = 2_000_000  # caracteres por resposta

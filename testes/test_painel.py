@@ -6,8 +6,8 @@ import urllib.request
 
 import pytest
 
-from sentinela.auditoria import Auditoria
-from sentinela.painel import criar_servidor, popular_demo
+from malha_fina.auditoria import Auditoria
+from malha_fina.painel import criar_servidor, popular_demo
 
 
 @pytest.fixture

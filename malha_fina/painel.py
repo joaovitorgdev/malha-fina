@@ -7,7 +7,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from sentinela.auditoria import Auditoria
+from malha_fina.auditoria import Auditoria
 
 PASTA = Path(__file__).resolve().parent.parent / "painel"
 # Lista fechada de arquivos servidos: nada de montar caminho a partir da URL (evita path traversal).
@@ -60,9 +60,9 @@ def popular_demo(auditoria: Auditoria) -> int:
     import hashlib
     import time
 
-    from sentinela.avaliacao import BENCHMARK
-    from sentinela.detector import Detector
-    from sentinela.pii import mascarar
+    from malha_fina.avaliacao import BENCHMARK
+    from malha_fina.detector import Detector
+    from malha_fina.pii import mascarar
 
     detector = Detector()
     linhas = [json.loads(l) for l in BENCHMARK.read_text(encoding="utf-8").splitlines() if l.strip()]

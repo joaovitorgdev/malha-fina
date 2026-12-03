@@ -4,6 +4,6 @@ __pycache__/
 .env
 *.db
 auditoria.jsonl
-sentinela-pinos.json
+malha-fina-pinos.json
 painel/node_modules/
 painel/dist/

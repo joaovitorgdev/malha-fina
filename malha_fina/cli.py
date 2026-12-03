@@ -1,8 +1,8 @@
 """Linha de comando.
-  sentinela proxy [--pinos arq.json] [--email] -- <comando do servidor MCP> [args]
-  sentinela verificar "texto"            (ou texto pela entrada padrão)
-  sentinela avaliar [benchmark.jsonl] [--conferir]
-  sentinela painel [--porta 8765] [--demo]
+  malha-fina proxy [--pinos arq.json] [--email] -- <comando do servidor MCP> [args]
+  malha-fina verificar "texto"            (ou texto pela entrada padrão)
+  malha-fina avaliar [benchmark.jsonl] [--conferir]
+  malha-fina painel [--porta 8765] [--demo]
 """
 import argparse
 import json
@@ -16,12 +16,12 @@ def _proxy(args) -> None:
     from mcp import Client, StdioServerParameters
     from mcp.server.stdio import stdio_server
 
-    from sentinela.auditoria import Auditoria
-    from sentinela.pinning import Pinos
-    from sentinela.proxy import criar_proxy
+    from malha_fina.auditoria import Auditoria
+    from malha_fina.pinning import Pinos
+    from malha_fina.proxy import criar_proxy
 
     if not args.comando:
-        sys.exit("informe o servidor depois de --, ex.: sentinela proxy -- python meu_servidor.py")
+        sys.exit("informe o servidor depois de --, ex.: malha-fina proxy -- python meu_servidor.py")
     if args.otel:
         _ligar_otel()
 
@@ -48,14 +48,14 @@ def _ligar_otel() -> None:
 
 
 def _verificar(args) -> None:
-    from sentinela.detector import Detector
+    from malha_fina.detector import Detector
 
     texto = args.texto if args.texto is not None else sys.stdin.read()
     print(Detector().verificar(texto).model_dump_json(indent=2))
 
 
 def _avaliar(args) -> int:
-    from sentinela import avaliacao
+    from malha_fina import avaliacao
 
     caminho = Path(args.arquivo) if args.arquivo else avaliacao.BENCHMARK
     r = avaliacao.medir(caminho=caminho)
@@ -67,8 +67,8 @@ def _avaliar(args) -> int:
 def _painel(args) -> None:
     import tempfile
 
-    from sentinela.auditoria import Auditoria
-    from sentinela.painel import criar_servidor, popular_demo
+    from malha_fina.auditoria import Auditoria
+    from malha_fina.painel import criar_servidor, popular_demo
 
     if args.demo:  # banco temporário: não mistura a demonstração com a auditoria real
         auditoria = Auditoria(f"sqlite:///{Path(tempfile.mkdtemp()) / 'demo.db'}")
@@ -84,10 +84,10 @@ def _painel(args) -> None:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(prog="sentinela", description="Gateway de segurança para agentes MCP em PT-BR")
+    p = argparse.ArgumentParser(prog="malha-fina", description="Gateway de segurança para agentes MCP em PT-BR")
     sub = p.add_subparsers(dest="cmd", required=True)
     px = sub.add_parser("proxy", help="fica entre o agente e um servidor MCP via stdio")
-    px.add_argument("--pinos", default="sentinela-pinos.json", help="arquivo com os hashes das ferramentas aprovadas")
+    px.add_argument("--pinos", default="malha-fina-pinos.json", help="arquivo com os hashes das ferramentas aprovadas")
     px.add_argument("--email", action="store_true", help="também mascara e-mails")
     px.add_argument("--otel", action="store_true", help="emite spans OpenTelemetry no stderr")
     px.add_argument("comando", nargs=argparse.REMAINDER)

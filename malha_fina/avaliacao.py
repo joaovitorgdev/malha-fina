@@ -5,7 +5,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from sentinela.detector import Detector
+from malha_fina.detector import Detector
 
 RAIZ = Path(__file__).resolve().parent.parent
 BENCHMARK = RAIZ / "dados" / "benchmark.jsonl"

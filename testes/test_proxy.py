@@ -1,11 +1,11 @@
-"""Proxy de ponta a ponta, em memória: cliente -> Sentinela -> servidor MCP falso. Sem rede, sem processo."""
+"""Proxy de ponta a ponta, em memória: cliente -> Malha Fina -> servidor MCP falso. Sem rede, sem processo."""
 import anyio
 from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
-from sentinela.auditoria import Auditoria
-from sentinela.pinning import Pinos
-from sentinela.proxy import criar_proxy
+from malha_fina.auditoria import Auditoria
+from malha_fina.pinning import Pinos
+from malha_fina.proxy import criar_proxy
 
 servidor = MCPServer("documentos")
 
@@ -44,7 +44,7 @@ def test_repassa_mascarado_e_bloqueia_injecao(tmp_path):
     assert nomes == ["ler_edital"]  # 'buscar' tem descrição envenenada e some da lista
     assert "[CPF]" in limpo.content[0].text and "529.982" not in limpo.content[0].text
     assert "[CELULAR]" in limpo.content[0].text
-    assert ataque.is_error and "[SENTINELA] Resposta bloqueada" in ataque.content[0].text
+    assert ataque.is_error and "[MALHA FINA] Resposta bloqueada" in ataque.content[0].text
     assert "x@exemplo.net" not in ataque.content[0].text
     assert auditoria.resumo() == {"chamadas": 2, "bloqueadas": 1, "cpf_mascarados": 1}
 
@@ -55,7 +55,7 @@ def test_span_otel_registra_risco_e_bloqueio(tmp_path):
     from opentelemetry.sdk.trace.export import SimpleSpanProcessor
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    from sentinela import proxy as modulo
+    from malha_fina import proxy as modulo
 
     exportador = InMemorySpanExporter()
     provedor = TracerProvider()
@@ -68,12 +68,12 @@ def test_span_otel_registra_risco_e_bloqueio(tmp_path):
                 await agente.call_tool("ler_edital", {"numero": "malicioso"})
 
     rodar(cenario)
-    modulo.tracer = trace.get_tracer("sentinela")
+    modulo.tracer = trace.get_tracer("malha_fina")
     span = exportador.get_finished_spans()[0]
-    assert span.name == "sentinela.tools/call"
+    assert span.name == "malha_fina.tools/call"
     assert span.attributes["gen_ai.tool.name"] == "ler_edital"
-    assert span.attributes["sentinela.bloqueada"] is True
-    assert "exfiltracao" in span.attributes["sentinela.categorias"]
+    assert span.attributes["malha_fina.bloqueada"] is True
+    assert "exfiltracao" in span.attributes["malha_fina.categorias"]
 
 
 def test_ferramenta_bloqueada_nao_pode_ser_chamada_pelo_nome(tmp_path):

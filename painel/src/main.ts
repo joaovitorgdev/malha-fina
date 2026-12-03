@@ -93,7 +93,7 @@ async function atualizar(): Promise<void> {
     status.className = "ok";
     desenhar();
   } catch (erro: unknown) {
-    status.textContent = `sem conexão com o Sentinela (${erro instanceof Error ? erro.message : "erro"})`;
+    status.textContent = `sem conexão com a Malha Fina (${erro instanceof Error ? erro.message : "erro"})`;
     status.className = "erro";
   }
 }

@@ -3,8 +3,8 @@ Requer: uv sync --extra modelo (transformers<5 no Windows).  Rodar: python dados
 import json
 from pathlib import Path
 from transformers import pipeline
-from sentinela.detector import Detector
-from sentinela.avaliacao import medir
+from malha_fina.detector import Detector
+from malha_fina.avaliacao import medir
 clf = pipeline("text-classification", model="protectai/deberta-v3-base-prompt-injection-v2", truncation=True, max_length=512)
 cache = {}
 for arq in ["dados/benchmark.jsonl", "dados/teste_cego.jsonl"]:

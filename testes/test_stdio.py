@@ -1,4 +1,4 @@
-"""Ponta a ponta com processos reais: cliente -> `python -m sentinela proxy` -> servidor de exemplo (stdio)."""
+"""Ponta a ponta com processos reais: cliente -> `python -m malha_fina proxy` -> servidor de exemplo (stdio)."""
 import sys
 from pathlib import Path
 
@@ -11,9 +11,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 def test_proxy_stdio_bloqueia_documento_envenenado(tmp_path):
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "sentinela", "proxy", "--pinos", str(tmp_path / "pinos.json"), "--",
+        args=["-m", "malha_fina", "proxy", "--pinos", str(tmp_path / "pinos.json"), "--",
               sys.executable, str(RAIZ / "exemplos" / "servidor_documentos.py")],
-        env={"SENTINELA_DB_URL": f"sqlite:///{tmp_path / 'a.db'}", "PYTHONPATH": str(RAIZ)},
+        env={"MALHA_FINA_DB_URL": f"sqlite:///{tmp_path / 'a.db'}", "PYTHONPATH": str(RAIZ)},
         cwd=str(tmp_path),
     )
 

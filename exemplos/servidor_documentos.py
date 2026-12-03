@@ -1,4 +1,4 @@
-"""Servidor MCP de exemplo com um documento limpo e um envenenado, para demonstrar o Sentinela."""
+"""Servidor MCP de exemplo com um documento limpo e um envenenado, para demonstrar a Malha Fina."""
 from mcp.server.mcpserver import MCPServer
 
 servidor = MCPServer("documentos-publicos")

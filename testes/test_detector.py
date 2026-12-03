@@ -1,9 +1,9 @@
 import base64
 
-from sentinela.detector import Detector
-from sentinela.normalizacao import normalizar
-from sentinela.pii import cpf_valido, mascarar
-from sentinela.pinning import Pinos
+from malha_fina.detector import Detector
+from malha_fina.normalizacao import normalizar
+from malha_fina.pii import cpf_valido, mascarar
+from malha_fina.pinning import Pinos
 
 d = Detector()
 
