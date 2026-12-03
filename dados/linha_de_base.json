@@ -1,0 +1,5 @@
+{
+  "recall_minimo": 0.95,
+  "fpr_maximo": 0.1,
+  "nota": "Linha de base do conjunto de desenvolvimento (dados/benchmark.jsonl). O CI falha se piorar."
+}

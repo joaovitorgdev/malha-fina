@@ -1,0 +1,17 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - name: testes (sem rede, sem chave de API)
+        run: uv run python -m pytest -v
+      - name: benchmark não pode piorar
+        run: uv run python -m sentinela avaliar --conferir
