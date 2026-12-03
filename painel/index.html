@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinela-BR · auditoria</title>
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Sentinela-BR</h1>
+    <p class="sub">Auditoria das chamadas de ferramenta que passaram pelo gateway</p>
+  </div>
+  <p id="status" role="status" aria-live="polite">carregando…</p>
+</header>
+
+<main>
+  <section class="numeros" aria-label="Resumo">
+    <div><span class="rot">Chamadas</span><strong id="n-chamadas">–</strong></div>
+    <div class="alerta"><span class="rot">Bloqueadas</span><strong id="n-bloqueadas">–</strong></div>
+    <div><span class="rot">Dados pessoais mascarados</span><strong id="n-pii">–</strong></div>
+  </section>
+
+  <section class="painel-categorias" aria-labelledby="t-cat">
+    <h2 id="t-cat">Categorias detectadas</h2>
+    <ul id="categorias"></ul>
+  </section>
+
+  <section aria-labelledby="t-cham">
+    <div class="barra-filtros">
+      <h2 id="t-cham">Chamadas</h2>
+      <label class="busca"><span class="sr">Buscar</span>
+        <input id="busca" type="search" placeholder="ferramenta ou categoria"></label>
+      <label><input id="so-bloqueadas" type="checkbox"> só bloqueadas</label>
+      <span id="contagem"></span>
+    </div>
+    <div class="rolagem">
+      <table>
+        <thead><tr><th>Momento</th><th>Ferramenta</th><th>Risco</th><th>Decisão</th><th>Categorias</th><th>PII</th><th>Latência</th></tr></thead>
+        <tbody id="linhas"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<footer>O conteúdo das respostas não é guardado, só o hash (LGPD). Servidor ouve apenas em 127.0.0.1.</footer>
+<script type="module" src="/dist/main.js"></script>
+</body>
+</html>

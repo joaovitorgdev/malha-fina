@@ -35,6 +35,16 @@ class Auditoria:
             s.add(Chamada(**campos))
             s.commit()
 
+    def listar(self, limite: int = 500) -> list[dict]:
+        """Chamadas mais recentes primeiro, já serializáveis em JSON."""
+        with self.Sessao() as s:
+            chamadas = s.query(Chamada).order_by(Chamada.id.desc()).limit(limite).all()
+            # SQLite devolve a data sem fuso; ela foi gravada em UTC, então o fuso é recolocado antes de virar texto.
+            return [{"id": c.id, "momento": (c.momento if c.momento.tzinfo else c.momento.replace(tzinfo=timezone.utc)).isoformat(),
+                     "ferramenta": c.ferramenta,
+                     "risco": c.risco, "bloqueada": c.bloqueada, "categorias": c.categorias,
+                     "pii_mascarados": c.pii_mascarados, "latencia_ms": c.latencia_ms} for c in chamadas]
+
     def resumo(self) -> dict:
         with self.Sessao() as s:
             chamadas = s.query(Chamada).all()

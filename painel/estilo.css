@@ -1,0 +1,75 @@
+:root {
+  --fundo: #f4f1ea;
+  --papel: #fffdf8;
+  --tinta: #1b1d22;
+  --apagado: #6b6a66;
+  --linha: #ddd6c8;
+  --alerta: #b3261e;
+  --alerta-fundo: #fbe9e7;
+  --medio: #a15c00;
+  --ok: #2e6b3f;
+  --destaque: #1f3a5f;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--fundo); color: var(--tinta);
+  font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+
+header {
+  display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap;
+  padding: 2rem clamp(1rem, 4vw, 3rem) 1.25rem; border-bottom: 3px solid var(--tinta);
+}
+h1 { margin: 0; font: 700 2.1rem/1 Georgia, "Times New Roman", serif; letter-spacing: -.5px; }
+.sub { margin: .35rem 0 0; color: var(--apagado); }
+#status { margin: 0; font-size: .85rem; color: var(--apagado); }
+#status.ok::before { content: "● "; color: var(--ok); }
+#status.erro { color: var(--alerta); font-weight: 600; }
+
+/* minmax(0, 1fr): sem isso a tabela larga estica a coluna da grade e a página ganha rolagem lateral */
+main { padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+h2 { margin: 0; font: 700 .8rem/1 "Segoe UI", sans-serif; text-transform: uppercase; letter-spacing: 1.2px; }
+
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0; border: 1px solid var(--linha); background: var(--papel); }
+.numeros div { padding: 1rem 1.25rem; border-right: 1px solid var(--linha); }
+.numeros div:last-child { border-right: 0; }
+.numeros .rot { display: block; font-size: .78rem; color: var(--apagado); text-transform: uppercase; letter-spacing: .8px; }
+.numeros strong { display: block; margin-top: .3rem; font: 700 1.9rem/1.1 Georgia, serif; font-variant-numeric: tabular-nums; }
+.numeros .alerta strong { color: var(--alerta); }
+#n-pii { font-size: 1.35rem; }
+
+.painel-categorias ul { list-style: none; margin: .75rem 0 0; padding: 0; max-width: 720px; }
+.painel-categorias li { display: grid; grid-template-columns: 190px 1fr 3ch; align-items: center; gap: .75rem; padding: .2rem 0; }
+.rotulo { font-family: var(--mono); font-size: .85rem; }
+.barra { height: 10px; background: var(--destaque); min-width: 2px; }
+.valor { text-align: right; font-variant-numeric: tabular-nums; }
+.vazio { color: var(--apagado); display: block !important; }
+
+.barra-filtros { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.barra-filtros h2 { margin-right: auto; }
+#busca { font: inherit; padding: .35rem .6rem; border: 1px solid var(--linha); background: var(--papel); min-width: 230px; }
+#busca:focus-visible, #so-bloqueadas:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
+#contagem { color: var(--apagado); font-size: .85rem; }
+
+.rolagem { overflow-x: auto; border: 1px solid var(--linha); background: var(--papel); }
+table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+th { text-align: left; font-weight: 600; font-size: .75rem; text-transform: uppercase; letter-spacing: .6px; color: var(--apagado); background: var(--fundo); }
+th, td { padding: .5rem .75rem; border-bottom: 1px solid var(--linha); white-space: nowrap; }
+td:nth-child(5) { white-space: normal; }
+tbody tr:hover { background: #f8f4ea; }
+tr.bloqueada td:first-child { box-shadow: inset 3px 0 0 var(--alerta); }
+tr.bloqueada td:nth-child(4) { color: var(--alerta); font-weight: 600; }
+.mono { font-family: var(--mono); }
+.num, .risco { text-align: right; font-variant-numeric: tabular-nums; }
+.risco.alto { color: var(--alerta); font-weight: 700; }
+.risco.medio { color: var(--medio); }
+
+footer { padding: 0 clamp(1rem, 4vw, 3rem) 2rem; color: var(--apagado); font-size: .8rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+@media (max-width: 640px) {
+  .painel-categorias li { grid-template-columns: 120px 1fr 3ch; }
+  .numeros div { border-right: 0; border-bottom: 1px solid var(--linha); }
+}

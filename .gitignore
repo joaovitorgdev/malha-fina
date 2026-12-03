@@ -5,3 +5,5 @@ __pycache__/
 *.db
 auditoria.jsonl
 sentinela-pinos.json
+painel/node_modules/
+painel/dist/

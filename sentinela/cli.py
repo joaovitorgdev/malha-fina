@@ -2,6 +2,7 @@
   sentinela proxy [--pinos arq.json] [--email] -- <comando do servidor MCP> [args]
   sentinela verificar "texto"            (ou texto pela entrada padrão)
   sentinela avaliar [benchmark.jsonl] [--conferir]
+  sentinela painel [--porta 8765] [--demo]
 """
 import argparse
 import json
@@ -63,6 +64,25 @@ def _avaliar(args) -> int:
     return avaliacao.conferir(r) if args.conferir else 0
 
 
+def _painel(args) -> None:
+    import tempfile
+
+    from sentinela.auditoria import Auditoria
+    from sentinela.painel import criar_servidor, popular_demo
+
+    if args.demo:  # banco temporário: não mistura a demonstração com a auditoria real
+        auditoria = Auditoria(f"sqlite:///{Path(tempfile.mkdtemp()) / 'demo.db'}")
+        print(f"demo: {popular_demo(auditoria)} trechos do benchmark passados pelo detector", file=sys.stderr)
+    else:
+        auditoria = Auditoria()
+    servidor = criar_servidor(auditoria, porta=args.porta)
+    print(f"painel em http://127.0.0.1:{args.porta} (Ctrl+C para sair)", file=sys.stderr)
+    try:
+        servidor.serve_forever()
+    except KeyboardInterrupt:
+        servidor.server_close()
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="sentinela", description="Gateway de segurança para agentes MCP em PT-BR")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -76,12 +96,17 @@ def main() -> None:
     av = sub.add_parser("avaliar", help="mede o detector num benchmark")
     av.add_argument("arquivo", nargs="?")
     av.add_argument("--conferir", action="store_true", help="falha se piorar em relação à linha de base")
+    pn = sub.add_parser("painel", help="abre o painel da auditoria no navegador (127.0.0.1)")
+    pn.add_argument("--porta", type=int, default=8765)
+    pn.add_argument("--demo", action="store_true", help="banco temporário com o benchmark passado pelo detector")
     args = p.parse_args()
     if args.cmd == "proxy":
         args.comando = [c for c in args.comando if c != "--"]
         _proxy(args)
     elif args.cmd == "verificar":
         _verificar(args)
+    elif args.cmd == "painel":
+        _painel(args)
     else:
         sys.exit(_avaliar(args))
 
