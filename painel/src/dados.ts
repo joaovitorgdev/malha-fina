@@ -12,7 +12,8 @@ export interface Chamada {
 }
 
 export interface Resposta {
-  resumo: { chamadas: number; bloqueadas: number; cpf_mascarados: number };
+  /** Totais de toda a auditoria (calculados no banco); `chamadas` abaixo traz só as mais recentes. */
+  resumo: { chamadas: number; bloqueadas: number; pii: Record<string, number> };
   chamadas: Chamada[];
 }
 
@@ -21,12 +22,25 @@ export interface Filtro {
   busca: string; // procura em ferramenta e categorias
 }
 
+const ehObjeto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const ehContagem = (v: unknown): v is Record<string, number> =>
+  ehObjeto(v) && Object.values(v).every((n) => typeof n === "number");
+
+function ehChamada(v: unknown): v is Chamada {
+  return ehObjeto(v) && typeof v.id === "number" && typeof v.momento === "string" && typeof v.ferramenta === "string"
+    && typeof v.risco === "number" && typeof v.bloqueada === "boolean" && typeof v.latencia_ms === "number"
+    && Array.isArray(v.categorias) && v.categorias.every((k) => typeof k === "string") && ehContagem(v.pii_mascarados);
+}
+
+/** Confere o formato inteiro, linha a linha: o painel não desenha dado que não entende. */
 export function validarResposta(json: unknown): Resposta {
-  const r = json as Partial<Resposta> | null;
-  if (!r || typeof r !== "object" || !r.resumo || !Array.isArray(r.chamadas)) {
+  const r = ehObjeto(json) ? json : null;
+  const resumo = r && ehObjeto(r.resumo) ? r.resumo : null;
+  if (!r || !resumo || typeof resumo.chamadas !== "number" || typeof resumo.bloqueadas !== "number"
+      || !ehContagem(resumo.pii) || !Array.isArray(r.chamadas) || !r.chamadas.every(ehChamada)) {
     throw new Error("resposta da API em formato inesperado");
   }
-  return r as Resposta;
+  return r as unknown as Resposta;
 }
 
 export function filtrar(chamadas: readonly Chamada[], filtro: Filtro): Chamada[] {
@@ -45,14 +59,6 @@ export function contarCategorias(chamadas: readonly Chamada[]): [string, number]
     for (const k of c.categorias) contagem.set(k, (contagem.get(k) ?? 0) + 1);
   }
   return [...contagem].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-}
-
-export function totalPii(chamadas: readonly Chamada[]): Record<string, number> {
-  const total: Record<string, number> = {};
-  for (const c of chamadas) {
-    for (const [tipo, n] of Object.entries(c.pii_mascarados)) if (n > 0) total[tipo] = (total[tipo] ?? 0) + n;
-  }
-  return total;
 }
 
 /** "2 cpf, 1 celular"; tipos com zero ficam de fora (o mascarador devolve todos os tipos, mesmo sem achado). */

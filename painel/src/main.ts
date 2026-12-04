@@ -1,7 +1,7 @@
 // Interface do painel: busca /api/chamadas a cada 5 s e redesenha. Todo texto vindo da API entra por
 // textContent (nunca innerHTML): a auditoria registra nomes de ferramenta vindos de servidores MCP não confiáveis.
 import {
-  type Chamada, type Filtro, type Resposta, contarCategorias, descreverPii, filtrar, formatarMomento, nivelRisco, totalPii,
+  type Chamada, type Filtro, type Resposta, contarCategorias, descreverPii, filtrar, formatarMomento, nivelRisco,
   validarResposta,
 } from "./dados.js";
 
@@ -31,11 +31,10 @@ function lerFiltro(): Filtro {
 }
 
 function desenharNumeros(r: Resposta): void {
-  const pii = totalPii(r.chamadas);
   const taxa = r.resumo.chamadas ? Math.round((r.resumo.bloqueadas / r.resumo.chamadas) * 100) : 0;
   porId("n-chamadas").textContent = String(r.resumo.chamadas);
   porId("n-bloqueadas").textContent = `${r.resumo.bloqueadas} (${taxa}%)`;
-  porId("n-pii").textContent = descreverPii(pii, " · ") || "0";
+  porId("n-pii").textContent = descreverPii(r.resumo.pii, " · ") || "0";
 }
 
 function desenharCategorias(chamadas: readonly Chamada[]): void {

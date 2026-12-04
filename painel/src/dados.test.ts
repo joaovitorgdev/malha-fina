@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type Chamada, contarCategorias, descreverPii, filtrar, nivelRisco, totalPii, validarResposta } from "./dados.js";
+import { type Chamada, contarCategorias, descreverPii, filtrar, nivelRisco, validarResposta } from "./dados.js";
 
 const base: Chamada = {
   id: 1, momento: "2026-12-03T12:00:00+00:00", ferramenta: "ler_documento", risco: 0,
@@ -27,10 +27,6 @@ test("conta categorias da mais comum para a menos comum", () => {
   assert.deepEqual(contarCategorias(chamadas), [["exfiltracao", 2], ["troca_de_tarefa", 1]]);
 });
 
-test("soma PII mascarada por tipo", () => {
-  assert.deepEqual(totalPii(chamadas), { cpf: 3, celular: 1 });
-});
-
 test("descrição de PII ignora tipos zerados", () => {
   assert.equal(descreverPii({ cpf: 2, celular: 0, email: 1 }), "2 cpf, 1 email");
   assert.equal(descreverPii({ cpf: 0 }), "");
@@ -45,5 +41,9 @@ test("faixas de risco seguem o limiar de bloqueio (0,5)", () => {
 test("rejeita resposta da API fora do formato", () => {
   assert.throws(() => validarResposta({ chamadas: "x" }), /formato inesperado/);
   assert.throws(() => validarResposta(null), /formato inesperado/);
-  assert.equal(validarResposta({ resumo: { chamadas: 0, bloqueadas: 0, cpf_mascarados: 0 }, chamadas: [] }).chamadas.length, 0);
+  const resumo = { chamadas: 4, bloqueadas: 2, pii: { cpf: 3, celular: 1, email: 0 } };
+  assert.equal(validarResposta({ resumo, chamadas }).chamadas.length, 4);
+  assert.throws(() => validarResposta({ resumo: { chamadas: 0, bloqueadas: 0, cpf_mascarados: 0 }, chamadas: [] }), /formato/);
+  assert.throws(() => validarResposta({ resumo, chamadas: [{ ...base, risco: "0.9" }] }), /formato/);
+  assert.throws(() => validarResposta({ resumo, chamadas: [{ ...base, categorias: [1] }] }), /formato/);
 });
