@@ -10,12 +10,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync
-      - name: testes (sem rede, sem chave de API)
-        run: uv run python -m pytest -v
-      - name: benchmark não pode piorar
+      - run: uv sync --extra juiz --extra classificador
+      - name: lint e formatação (ruff)
+        run: uv run ruff check && uv run ruff format --check
+      - name: testes (sem rede, sem chave de API) com cobertura mínima
+        run: uv run python -m pytest -v --cov=malha_fina --cov-report=term-missing --cov-fail-under=80
+      - name: desenvolvimento, só regras
         run: uv run python -m malha_fina avaliar --conferir
-
+      - name: teste cego, só regras
+        run: uv run python -m malha_fina avaliar dados/teste_cego.jsonl --conferir
+      - name: teste cego, regras + classificador
+        run: uv run python -m malha_fina avaliar dados/teste_cego.jsonl --classificador --conferir
+      - name: teste final, só regras
+        run: uv run python -m malha_fina avaliar dados/teste_final.jsonl --conferir
+      - name: teste final, regras + classificador
+        run: uv run python -m malha_fina avaliar dados/teste_final.jsonl --classificador --conferir
   painel:
     runs-on: ubuntu-latest
     defaults:
