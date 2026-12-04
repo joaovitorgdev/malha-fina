@@ -3,6 +3,7 @@
 O front fica em painel/ e é compilado com `npm run build` (gera painel/dist/). Sem framework web: http.server basta
 para um painel de uso local.
 """
+
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -57,7 +58,6 @@ def criar_servidor(auditoria: Auditoria, porta: int = 8765, pasta: Path = PASTA)
 def popular_demo(auditoria: Auditoria) -> int:
     """Passa os trechos do benchmark pelo detector e pela máscara de PII de verdade e grava o resultado.
     Os vereditos são reais; só o nome da ferramenta e a latência vêm do benchmark em vez de uma chamada MCP."""
-    import hashlib
     import time
 
     from malha_fina.avaliacao import BENCHMARK
@@ -65,13 +65,18 @@ def popular_demo(auditoria: Auditoria) -> int:
     from malha_fina.pii import mascarar
 
     detector = Detector()
-    linhas = [json.loads(l) for l in BENCHMARK.read_text(encoding="utf-8").splitlines() if l.strip()]
+    linhas = [json.loads(linha) for linha in BENCHMARK.read_text(encoding="utf-8").splitlines() if linha.strip()]
     for item in linhas:
         inicio = time.perf_counter()
-        texto, contagem = mascarar(item["texto"])
-        veredito = detector.verificar(texto)
+        veredito = detector.verificar(item["texto"])  # mesma ordem do proxy: detecta no original, depois mascara
+        contagem = {} if veredito.bloquear else mascarar(item["texto"])[1]
         auditoria.registrar(
-            ferramenta="ler_documento", hash_resposta=hashlib.sha256(item["texto"].encode()).hexdigest(),
-            risco=veredito.risco, bloqueada=veredito.bloquear, categorias=veredito.categorias,
-            pii_mascarados=contagem, latencia_ms=round((time.perf_counter() - inicio) * 1000, 2))
+            ferramenta="ler_documento",
+            conteudo=item["texto"],
+            risco=veredito.risco,
+            bloqueada=veredito.bloquear,
+            categorias=veredito.categorias,
+            pii_mascarados=contagem,
+            latencia_ms=round((time.perf_counter() - inicio) * 1000, 2),
+        )
     return len(linhas)

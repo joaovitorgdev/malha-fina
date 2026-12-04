@@ -1,9 +1,12 @@
 """Linha de comando.
-  malha-fina proxy [--pinos arq.json] [--email] -- <comando do servidor MCP> [args]
-  malha-fina verificar "texto"            (ou texto pela entrada padrão)
+  malha-fina aprovar [--pinos arq.json] [--ferramenta NOME ... | --todas] -- <comando do servidor MCP> [args]
+  malha-fina proxy   [--pinos arq.json] [--confiar-no-primeiro-uso] [--email] [--otel] -- <servidor> [args]
+  malha-fina verificar "texto"                   (ou texto pela entrada padrão)
   malha-fina avaliar [benchmark.jsonl] [--conferir]
-  malha-fina painel [--porta 8765] [--demo]
+  malha-fina painel  [--porta 8765] [--demo]
+Opções de detector (proxy, verificar, avaliar): --classificador | --modelo [NOME] ; --juiz [--juiz-modelo M]
 """
+
 import argparse
 import json
 import sys
@@ -12,26 +15,101 @@ from pathlib import Path
 import anyio
 
 
+def _detector(args):
+    from malha_fina.detector import MODELO_PADRAO, Detector, camada_transformers
+
+    modelo = None
+    if args.classificador:
+        from malha_fina.classificador import camada_classificador
+
+        modelo = camada_classificador()
+    elif args.modelo:
+        modelo = camada_transformers(args.modelo or MODELO_PADRAO)
+    juiz = None
+    if args.juiz:
+        from malha_fina.juiz import camada_juiz
+
+        juiz = camada_juiz(args.juiz_modelo)
+    return Detector(modelo=modelo, juiz=juiz)
+
+
+def _servidor(args):
+    from mcp import StdioServerParameters
+
+    if not args.comando:
+        sys.exit(f"informe o servidor depois de --, ex.: malha-fina {args.cmd} -- python meu_servidor.py")
+    return StdioServerParameters(command=args.comando[0], args=args.comando[1:])
+
+
 def _proxy(args) -> None:
-    from mcp import Client, StdioServerParameters
+    from mcp import Client
     from mcp.server.stdio import stdio_server
 
     from malha_fina.auditoria import Auditoria
     from malha_fina.pinning import Pinos
     from malha_fina.proxy import criar_proxy
 
-    if not args.comando:
-        sys.exit("informe o servidor depois de --, ex.: malha-fina proxy -- python meu_servidor.py")
+    alvo, detector = _servidor(args), _detector(args)
     if args.otel:
         _ligar_otel()
 
     async def rodar() -> None:
-        alvo = StdioServerParameters(command=args.comando[0], args=args.comando[1:])
         async with Client(alvo) as upstream:
-            servidor = criar_proxy(upstream, pinos=Pinos(Path(args.pinos)), auditoria=Auditoria(),
-                                   mascarar_email=args.email)
+            pinos = Pinos(Path(args.pinos), confiar_no_primeiro_uso=args.confiar_no_primeiro_uso)
+            servidor = criar_proxy(
+                upstream, detector=detector, pinos=pinos, auditoria=Auditoria(), mascarar_email=args.email
+            )
             async with stdio_server() as (leitura, escrita):
                 await servidor.run(leitura, escrita, servidor.create_initialization_options())
+
+    anyio.run(rodar)
+
+
+def _aprovar(args) -> None:
+    """Mostra cada ferramenta do servidor com o veredito das regras (o mesmo que o proxy aplica às definições) e grava a
+    aprovação das que o operador aceitar."""
+    from mcp import Client
+
+    from malha_fina.pinning import Pinos, impressao
+    from malha_fina.proxy import verificar_definicao
+
+    alvo = _servidor(args)
+    escolhidas = set(args.ferramenta or [])
+    interativo = not args.todas and not escolhidas
+    if interativo and not sys.stdin.isatty():
+        sys.exit("sem terminal interativo: use --ferramenta NOME (uma ou mais vezes) ou --todas")
+
+    async def rodar() -> None:
+        pinos = Pinos(Path(args.pinos))
+        async with Client(alvo) as upstream:
+            ferramentas, cursor = [], None
+            while True:
+                pagina = await upstream.list_tools(cursor=cursor)
+                ferramentas += pagina.tools
+                if not (cursor := pagina.next_cursor):
+                    break
+        for f in ferramentas:
+            definicao = f.model_dump(by_alias=True, exclude_none=True)
+            veredito = verificar_definicao(definicao)
+            if veredito.bloquear:
+                print(f"✗ {f.name}: descrição com sinais de injeção ({', '.join(veredito.categorias)}); não aprovada")
+                continue
+            anterior = pinos.hashes.get(f.name)
+            if anterior == impressao(definicao):
+                print(f"✓ {f.name}: já aprovada, sem mudança")
+                continue
+            estado = "MUDOU desde a aprovação" if anterior else "nova"
+            print(f"? {f.name} ({estado}): {(f.description or '').strip()[:200]}")
+            if interativo:
+                aceita = input("  aprovar? [s/N] ").strip().lower() == "s"
+            else:
+                aceita = args.todas or f.name in escolhidas
+            if aceita:
+                pinos.aprovar(f.name, definicao)
+                print("  aprovada")
+            else:
+                print("  pendente: o proxy não lista nem deixa chamar")
+        print(f"pinos em {args.pinos}")
 
     anyio.run(rodar)
 
@@ -48,20 +126,24 @@ def _ligar_otel() -> None:
 
 
 def _verificar(args) -> None:
-    from malha_fina.detector import Detector
-
     texto = args.texto if args.texto is not None else sys.stdin.read()
-    print(Detector().verificar(texto).model_dump_json(indent=2))
+    print(_detector(args).verificar(texto).model_dump_json(indent=2))
 
 
 def _avaliar(args) -> int:
     from malha_fina import avaliacao
 
     caminho = Path(args.arquivo) if args.arquivo else avaliacao.BENCHMARK
-    r = avaliacao.medir(caminho=caminho)
+    if args.classificador:
+        from malha_fina.classificador import TREINO
+
+        if caminho.resolve() in {p.resolve() for p in TREINO}:
+            print(f"aviso: o classificador treina com {caminho.name}; meça no teste cego", file=sys.stderr)
+    r = avaliacao.medir(_detector(args), caminho=caminho)
     print(json.dumps({k: v for k, v in r.items() if k != "erros"}, indent=2, ensure_ascii=False))
     print("erros:", ", ".join(r["erros"]) or "nenhum")
-    return avaliacao.conferir(r) if args.conferir else 0
+    perfil = "regras+classificador" if args.classificador else f"regras+{args.modelo}" if args.modelo else "regras"
+    return avaliacao.conferir(r, caminho, perfil) if args.conferir else 0
 
 
 def _painel(args) -> None:
@@ -83,32 +165,64 @@ def _painel(args) -> None:
         servidor.server_close()
 
 
-def main() -> None:
+def _opcoes_detector(p: argparse.ArgumentParser) -> None:
+    from malha_fina.detector import MODELO_PADRAO
+    from malha_fina.juiz import MODELO_JUIZ
+
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--classificador", action="store_true", help="camada 2 leve treinada em PT-BR (extra classificador)")
+    g.add_argument(
+        "--modelo", nargs="?", const=MODELO_PADRAO, help=f"camada 2 do Hugging Face (padrão {MODELO_PADRAO})"
+    )
+    p.add_argument("--juiz", action="store_true", help="camada 3: Claude julga os casos de dúvida (extra juiz)")
+    p.add_argument("--juiz-modelo", default=MODELO_JUIZ, help=f"modelo do juiz (padrão {MODELO_JUIZ})")
+
+
+def separar_servidor(comando: list[str]) -> list[str]:
+    """Tira só o separador '--' inicial: um '--' dentro dos argumentos do servidor é dele."""
+    return comando[1:] if comando[:1] == ["--"] else comando
+
+
+def criar_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="malha-fina", description="Gateway de segurança para agentes MCP em PT-BR")
     sub = p.add_subparsers(dest="cmd", required=True)
+    ap = sub.add_parser("aprovar", help="revisa e aprova as ferramentas de um servidor MCP")
+    ap.add_argument("--pinos", default="malha-fina-pinos.json", help="arquivo com as ferramentas aprovadas")
+    ap.add_argument("--todas", action="store_true", help="aprova todas as ferramentas cuja descrição passa nas regras")
+    ap.add_argument("--ferramenta", action="append", metavar="NOME", help="aprova só esta ferramenta (pode repetir)")
+    ap.add_argument("comando", nargs=argparse.REMAINDER)
     px = sub.add_parser("proxy", help="fica entre o agente e um servidor MCP via stdio")
-    px.add_argument("--pinos", default="malha-fina-pinos.json", help="arquivo com os hashes das ferramentas aprovadas")
+    px.add_argument("--pinos", default="malha-fina-pinos.json", help="arquivo com as ferramentas aprovadas")
+    px.add_argument(
+        "--confiar-no-primeiro-uso",
+        action="store_true",
+        help="aprova sozinha a primeira versão de cada ferramenta (só para desenvolvimento e demo)",
+    )
     px.add_argument("--email", action="store_true", help="também mascara e-mails")
     px.add_argument("--otel", action="store_true", help="emite spans OpenTelemetry no stderr")
+    _opcoes_detector(px)
     px.add_argument("comando", nargs=argparse.REMAINDER)
     vf = sub.add_parser("verificar", help="analisa um texto avulso")
     vf.add_argument("texto", nargs="?")
+    _opcoes_detector(vf)
     av = sub.add_parser("avaliar", help="mede o detector num benchmark")
     av.add_argument("arquivo", nargs="?")
     av.add_argument("--conferir", action="store_true", help="falha se piorar em relação à linha de base")
+    _opcoes_detector(av)
     pn = sub.add_parser("painel", help="abre o painel da auditoria no navegador (127.0.0.1)")
     pn.add_argument("--porta", type=int, default=8765)
     pn.add_argument("--demo", action="store_true", help="banco temporário com o benchmark passado pelo detector")
-    args = p.parse_args()
-    if args.cmd == "proxy":
-        args.comando = [c for c in args.comando if c != "--"]
-        _proxy(args)
-    elif args.cmd == "verificar":
-        _verificar(args)
-    elif args.cmd == "painel":
-        _painel(args)
-    else:
+    return p
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = criar_parser().parse_args(argv)
+    if args.cmd in ("proxy", "aprovar"):
+        args.comando = separar_servidor(args.comando)
+    acoes = {"proxy": _proxy, "aprovar": _aprovar, "verificar": _verificar, "painel": _painel}
+    if args.cmd == "avaliar":
         sys.exit(_avaliar(args))
+    acoes[args.cmd](args)
 
 
 if __name__ == "__main__":

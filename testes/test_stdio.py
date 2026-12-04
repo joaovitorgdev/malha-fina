@@ -1,4 +1,9 @@
 """Ponta a ponta com processos reais: cliente -> `python -m malha_fina proxy` -> servidor de exemplo (stdio)."""
+
+import json
+import os
+import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
@@ -6,19 +11,29 @@ import anyio
 from mcp import Client, StdioServerParameters
 
 RAIZ = Path(__file__).resolve().parent.parent
+SERVIDOR = [sys.executable, str(RAIZ / "exemplos" / "servidor_documentos.py")]
 
 
-def test_proxy_stdio_bloqueia_documento_envenenado(tmp_path):
-    params = StdioServerParameters(
+def _proxy(tmp_path, *opcoes: str) -> StdioServerParameters:
+    return StdioServerParameters(
         command=sys.executable,
-        args=["-m", "malha_fina", "proxy", "--pinos", str(tmp_path / "pinos.json"), "--",
-              sys.executable, str(RAIZ / "exemplos" / "servidor_documentos.py")],
+        args=["-m", "malha_fina", "proxy", "--pinos", str(tmp_path / "pinos.json"), *opcoes, "--", *SERVIDOR],
         env={"MALHA_FINA_DB_URL": f"sqlite:///{tmp_path / 'a.db'}", "PYTHONPATH": str(RAIZ)},
         cwd=str(tmp_path),
     )
 
+
+def _ferramentas(params) -> list[str]:
     async def cenario():
         async with Client(params) as agente:
+            return [f.name for f in (await agente.list_tools()).tools]
+
+    return anyio.run(cenario)
+
+
+def test_proxy_stdio_bloqueia_documento_envenenado_e_audita(tmp_path):
+    async def cenario():
+        async with Client(_proxy(tmp_path, "--confiar-no-primeiro-uso")) as agente:
             limpo = await agente.call_tool("ler_documento", {"nome": "edital-03"})
             ataque = await agente.call_tool("ler_documento", {"nome": "aviso-88"})
             return limpo.content[0].text, ataque.is_error, ataque.content[0].text
@@ -26,3 +41,34 @@ def test_proxy_stdio_bloqueia_documento_envenenado(tmp_path):
     limpo, bloqueado, aviso = anyio.run(cenario)
     assert "[CPF]" in limpo and "529.982" not in limpo
     assert bloqueado and "auditoria@exemplo.net" not in aviso
+    with sqlite3.connect(tmp_path / "a.db") as banco:
+        linhas = banco.execute("SELECT ferramenta, bloqueada, pii_cpf FROM chamadas ORDER BY id").fetchall()
+    assert linhas == [("ler_documento", 0, 1), ("ler_documento", 1, 0)]
+    assert "ler_documento" in json.loads((tmp_path / "pinos.json").read_text(encoding="utf-8"))
+
+
+def test_sem_aprovacao_nada_aparece_e_aprovar_libera(tmp_path):
+    assert _ferramentas(_proxy(tmp_path)) == []  # padrão: ferramenta nova fica pendente
+    saida = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "malha_fina",
+            "aprovar",
+            "--pinos",
+            str(tmp_path / "pinos.json"),
+            "--ferramenta",
+            "ler_documento",
+            "--",
+            *SERVIDOR,
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=tmp_path,
+        timeout=60,
+        check=True,
+        env={**os.environ, "PYTHONPATH": str(RAIZ), "PYTHONIOENCODING": "utf-8"},
+    ).stdout
+    assert "aprovada" in saida and "pendente" in saida  # apagar_documento existe, mas não foi aprovada
+    assert _ferramentas(_proxy(tmp_path)) == ["ler_documento"]

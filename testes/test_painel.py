@@ -1,4 +1,5 @@
 """Servidor do painel: API JSON, lista fechada de arquivos e modo demonstração."""
+
 import json
 import threading
 import urllib.error
@@ -32,13 +33,19 @@ def _get(url: str) -> tuple[int, bytes, dict]:
 def test_api_devolve_resumo_e_chamadas_mais_recentes_primeiro(painel):
     auditoria, url = painel
     for nome, bloqueada in [("ler_edital", False), ("buscar", True)]:
-        auditoria.registrar(ferramenta=nome, hash_resposta="0" * 64, risco=0.9 if bloqueada else 0.0,
-                            bloqueada=bloqueada, categorias=["exfiltracao"] if bloqueada else [],
-                            pii_mascarados={"cpf": 1}, latencia_ms=2.5)
+        auditoria.registrar(
+            ferramenta=nome,
+            conteudo="resposta",
+            risco=0.9 if bloqueada else 0.0,
+            bloqueada=bloqueada,
+            categorias=["exfiltracao"] if bloqueada else [],
+            pii_mascarados={"cpf": 1},
+            latencia_ms=2.5,
+        )
     status, corpo, cab = _get(url + "/api/chamadas")
     dados = json.loads(corpo)
     assert status == 200 and cab["Content-Type"].startswith("application/json")
-    assert dados["resumo"] == {"chamadas": 2, "bloqueadas": 1, "cpf_mascarados": 2}
+    assert dados["resumo"] == {"chamadas": 2, "bloqueadas": 1, "pii": {"cpf": 2, "celular": 0, "email": 0}}
     assert [c["ferramenta"] for c in dados["chamadas"]] == ["buscar", "ler_edital"]
     assert "hash_resposta" not in dados["chamadas"][0]  # o painel não precisa nem do hash
     assert dados["chamadas"][0]["momento"].endswith("+00:00")  # sem fuso, o navegador leria como hora local

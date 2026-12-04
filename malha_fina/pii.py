@@ -1,4 +1,5 @@
 """Mascaramento LGPD: CPF só é mascarado se o dígito verificador bate (evita apagar número de processo)."""
+
 import re
 
 CPF = re.compile(r"(?<!\d)(\d{3})[.\s-]?(\d{3})[.\s-]?(\d{3})[.\s/-]?(\d{2})(?!\d)")
@@ -10,7 +11,7 @@ def cpf_valido(digitos: str) -> bool:
     if len(digitos) != 11 or len(set(digitos)) == 1:
         return False
     for tamanho in (9, 10):
-        soma = sum(int(d) * peso for d, peso in zip(digitos[:tamanho], range(tamanho + 1, 1, -1)))
+        soma = sum(int(d) * peso for d, peso in zip(digitos[:tamanho], range(tamanho + 1, 1, -1), strict=True))
         if (soma * 10 % 11) % 10 != int(digitos[tamanho]):
             return False
     return True
@@ -31,6 +32,7 @@ def mascarar(texto: str, email: bool = False) -> tuple[str, dict[str, int]]:
         def f(m: re.Match) -> str:
             contagem[nome] += 1
             return marcador
+
         return f
 
     texto = CPF.sub(troca_cpf, texto)
