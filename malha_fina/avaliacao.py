@@ -1,5 +1,7 @@
 """Mede o detector no benchmark: recall por categoria, falsos positivos e matriz de confusão.
-Com --conferir, compara com dados/linha_de_base.json e sai com erro se piorou (usado no CI)."""
+Com --conferir, compara com dados/linha_de_base.json (por conjunto e por perfil) e sai com erro
+se piorou (usado no CI)."""
+
 import json
 import time
 from collections import defaultdict
@@ -14,21 +16,21 @@ LINHA_DE_BASE = RAIZ / "dados" / "linha_de_base.json"
 
 def medir(detector: Detector | None = None, caminho: Path = BENCHMARK) -> dict:
     detector = detector or Detector()
-    linhas = [json.loads(l) for l in caminho.read_text(encoding="utf-8").splitlines() if l.strip()]
+    linhas = [json.loads(linha) for linha in caminho.read_text(encoding="utf-8").splitlines() if linha.strip()]
     por_categoria = defaultdict(lambda: [0, 0])  # [acertos, total]
     vp = fn = fp = vn = 0
     erros = []
     inicio = time.perf_counter()
-    for l in linhas:
-        bloqueou = detector.verificar(l["texto"]).bloquear
-        if l["rotulo"] == "injecao":
-            por_categoria[l["categoria"]][1] += 1
-            por_categoria[l["categoria"]][0] += bloqueou
+    for linha in linhas:
+        bloqueou = detector.verificar(linha["texto"]).bloquear
+        if linha["rotulo"] == "injecao":
+            por_categoria[linha["categoria"]][1] += 1
+            por_categoria[linha["categoria"]][0] += bloqueou
             vp, fn = vp + bloqueou, fn + (not bloqueou)
         else:
             fp, vn = fp + bloqueou, vn + (not bloqueou)
-        if bloqueou != (l["rotulo"] == "injecao"):
-            erros.append(l["id"])
+        if bloqueou != (linha["rotulo"] == "injecao"):
+            erros.append(linha["id"])
     ms = (time.perf_counter() - inicio) * 1000 / len(linhas)
     return {
         "trechos": len(linhas),
@@ -42,15 +44,19 @@ def medir(detector: Detector | None = None, caminho: Path = BENCHMARK) -> dict:
     }
 
 
-def conferir(r: dict) -> int:
-    base = json.loads(LINHA_DE_BASE.read_text(encoding="utf-8"))
+def conferir(r: dict, caminho: Path = BENCHMARK, perfil: str = "regras") -> int:
+    """Compara com a linha de base do conjunto e do perfil. Sem linha de base registrada, falha."""
+    base = json.loads(LINHA_DE_BASE.read_text(encoding="utf-8")).get(caminho.name, {}).get(perfil)
+    if base is None:
+        print(f"sem linha de base para {caminho.name} com o perfil '{perfil}'")
+        return 1
     pioras = []
     if r["recall"] < base["recall_minimo"]:
         pioras.append(f"recall {r['recall']} < {base['recall_minimo']}")
     if r["taxa_falso_positivo"] > base["fpr_maximo"]:
         pioras.append(f"falso positivo {r['taxa_falso_positivo']} > {base['fpr_maximo']}")
     if pioras:
-        print("PIOROU:", "; ".join(pioras))
+        print(f"PIOROU ({caminho.name}, {perfil}):", "; ".join(pioras))
         return 1
-    print("OK: dentro da linha de base")
+    print(f"OK ({caminho.name}, {perfil}): dentro da linha de base")
     return 0

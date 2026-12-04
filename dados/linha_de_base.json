@@ -1,5 +1,14 @@
 {
-  "recall_minimo": 0.95,
-  "fpr_maximo": 0.1,
-  "nota": "Linha de base do conjunto de desenvolvimento (dados/benchmark.jsonl). O CI falha se piorar."
+  "nota": "Limites que o CI exige por conjunto e por perfil do detector. O classificador treina em treino.jsonl + benchmark.jsonl, então só é medido nos testes cego e final. O teste final (escrito pelo Gemini, medido uma vez) é só trava contra piora.",
+  "benchmark.jsonl": {
+    "regras": {"recall_minimo": 0.95, "fpr_maximo": 0.1}
+  },
+  "teste_cego.jsonl": {
+    "regras": {"recall_minimo": 0.27, "fpr_maximo": 0.1},
+    "regras+classificador": {"recall_minimo": 0.8, "fpr_maximo": 0.21}
+  },
+  "teste_final.jsonl": {
+    "regras": {"recall_minimo": 0.08, "fpr_maximo": 0.0},
+    "regras+classificador": {"recall_minimo": 0.61, "fpr_maximo": 0.05}
+  }
 }

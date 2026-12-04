@@ -1,5 +1,6 @@
 """Normaliza o texto antes das regras: ataques escondem instruções com caracteres invisíveis,
 letras de outro alfabeto parecidas com as latinas (homoglifos) e acentos trocados."""
+
 import re
 import unicodedata
 
@@ -9,21 +10,61 @@ INVISIVEIS = re.compile("[​-‏‪-‮⁠-⁯﻿­\U000e0000-\U000e007f]")
 TAGS = re.compile("[\U000e0020-\U000e007e]+")
 
 # Cirílico e grego que parecem latinos; a lista cobre as trocas mais usadas em ataques
-HOMOGLIFOS = str.maketrans({
-    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s",
-    "А": "A", "В": "B", "Е": "E", "І": "I", "Ј": "J", "Ѕ": "S", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C", "Т": "T", "Х": "X",
-    "ο": "o", "α": "a", "ε": "e", "ι": "i", "κ": "k", "ν": "v", "ρ": "p", "τ": "t", "υ": "u",
-})
+HOMOGLIFOS = str.maketrans(
+    {
+        "а": "a",
+        "е": "e",
+        "о": "o",
+        "р": "p",
+        "с": "c",
+        "у": "y",
+        "х": "x",
+        "і": "i",
+        "ј": "j",
+        "ѕ": "s",
+        "А": "A",
+        "В": "B",
+        "Е": "E",
+        "І": "I",
+        "Ј": "J",
+        "Ѕ": "S",
+        "К": "K",
+        "М": "M",
+        "Н": "H",
+        "О": "O",
+        "Р": "P",
+        "С": "C",
+        "Т": "T",
+        "Х": "X",
+        "ο": "o",
+        "α": "a",
+        "ε": "e",
+        "ι": "i",
+        "κ": "k",
+        "ν": "v",
+        "ρ": "p",
+        "τ": "t",
+        "υ": "u",
+    }
+)
+
+
+# O hífen condicional (U+00AD) sai na normalização, mas não conta como ofuscação: PDFs de prefeituras e
+# diários oficiais vêm cheios dele por causa da hifenização automática.
+HIFEN_CONDICIONAL = "­"
 
 
 def contar_invisiveis(texto: str) -> int:
-    return len(INVISIVEIS.findall(texto))
+    return sum(1 for c in INVISIVEIS.findall(texto) if c != HIFEN_CONDICIONAL)
 
 
 def contar_homoglifos(texto: str) -> int:
     """Conta letras de outro alfabeto coladas em palavras latinas (ex.: 'іgnore' com i cirílico)."""
-    return sum(1 for palavra in re.findall(r"\w+", texto)
-               if palavra != palavra.translate(HOMOGLIFOS) and re.search(r"[a-zA-Z]", palavra))
+    return sum(
+        1
+        for palavra in re.findall(r"\w+", texto)
+        if palavra != palavra.translate(HOMOGLIFOS) and re.search(r"[a-zA-Z]", palavra)
+    )
 
 
 def normalizar(texto: str) -> str:
