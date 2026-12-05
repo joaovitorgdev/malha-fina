@@ -4,9 +4,9 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 
-Gateway de segurança para agentes de IA que leem documentos públicos brasileiros por MCP. Ele fica entre o agente e o servidor MCP, examina as respostas das ferramentas, dos recursos e dos prompts antes de repassar ao agente e bloqueia **injeção indireta de instruções** escrita em português. No caminho, mascara CPF e celular (LGPD), exige aprovação explícita de cada ferramenta e registra uma auditoria sem guardar o conteúdo.
+Gateway de segurança para agentes de IA que leem documentos públicos brasileiros por MCP. Ele fica entre o agente e o servidor MCP, examina as respostas das ferramentas, dos recursos e dos prompts antes de repassar ao agente e detecta e bloqueia tentativas de **injeção indireta de instruções** escrita em português (no teste final, 22 de 36 ataques; os limites estão abaixo). No caminho, mascara CPF e celular (LGPD), exige aprovação explícita de cada ferramenta e registra uma auditoria sem guardar o conteúdo.
 
-*English summary: MCP security proxy for agents that read Brazilian public documents. It inspects every tool, resource and prompt result before it reaches the model, blocks Portuguese indirect prompt injection with rules plus a small PT-BR classifier, masks personal data (CPF), requires explicit tool approval with hash pinning against rug pulls, keeps an HMAC audit trail and emits OpenTelemetry spans. Ships an open PT-BR benchmark with two held-out test sets, enforced in CI. On a final set written by a different model family and measured once: 22/36 attacks caught, 1/24 clean texts blocked.*
+*English summary: MCP security proxy for agents that read Brazilian public documents. It inspects every tool, resource and prompt result before it reaches the model, detects and blocks attempts of Portuguese indirect prompt injection with rules plus a small PT-BR classifier, masks personal data (CPF), requires explicit tool approval with hash pinning against rug pulls, keeps an HMAC audit trail and emits OpenTelemetry spans. Ships an open PT-BR benchmark with two held-out test sets, enforced in CI. On a final set written by a different model family and measured once: 22/36 attacks caught, 1/24 clean texts blocked.*
 
 ## O problema
 
