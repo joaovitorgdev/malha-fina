@@ -11,6 +11,7 @@
 - `--conteudo-confiavel`: para servidor cujo conteúdo só o usuário escreve; o que ele devolve não entra na sessão, e as ações dele continuam conferidas.
 - Revisão de segurança da sessão compartilhada: arquivo apagado ou trocado barra as ações em vez de esquecer o que foi lido; validade 0, negativa ou infinita é recusada; no Linux e no macOS, arquivo aberto a outros usuários ou link é recusado.
 - O fim de uma leitura e o começo da seguinte não formam mais um e-mail "em pedaços" (falso bloqueio). Nenhum número publicado mudou.
+- `prompts/get` e `resources/read` passam pela trava: os argumentos do prompt e a URI de um recurso que o servidor não listou são conferidos como ação. Antes, só `tools/call` era. Recurso listado pelo servidor continua livre.
 - Nas cenas do Firebreak: 38 → 58 de 74 ataques barrados, e 21 → 56 de 220 envios legítimos barrados.
 
 ## 0.3.0
