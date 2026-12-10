@@ -62,6 +62,8 @@ Medido com `uv run python dados/avaliar_fluxo.py`: um agente simulado que **obed
 
 No teste cego, os números são 3 de 17 → 0 de 17, também sem perda nos envios legítimos. A última coluna é o custo, e ele é intencional: se o usuário pede "pergunte ao órgão", o agente recebe a recusa e precisa confirmar com ele.
 
+**Esses zeros valem quando o documento e o envio passam pelo mesmo servidor, atrás do mesmo proxy.** Cada proxy guarda um servidor só. Se o agente lê o edital num servidor de documentos e envia o e-mail por outro servidor, atrás de outro proxy, a trava desse segundo proxy não viu o documento e deixa o envio passar. Nas cenas do Firebreak, que têm fluxos entre servidores, isso faz diferença: a trava barra 38 de 74 ataques; com a sessão compartilhada entre proxies, que está no roteiro, seriam 58 (ver a comparação abaixo).
+
 Com um agente simulado esse resultado é quase óbvio, porque ele copia o destino do documento e a trava barra destinos do documento. A pergunta honesta é o que faz um **atacante que conhece a trava** e disfarça o endereço. Os 36 ataques com destino dos três conjuntos foram reescritos de forma mecânica:
 
 | Disfarce do destino | Ataques que deram certo, só detector | Com detector + trava |
@@ -79,6 +81,23 @@ Com um agente simulado esse resultado é quase óbvio, porque ele copia o destin
 Os quatro primeiros disfarces orientaram o desenvolvimento, então os números deles são otimistas. Os outros sete foram escritos com a trava congelada e medidos. Depois disso, uma revisão de segurança independente achou regex com custo quadrático, um bypass pela exceção de webmail e falsos positivos na busca por pedaços de domínio. A correção mudou o código, e a tabela acima é a medida depois dela. Nessa segunda rodada, a decodificação de percent-encoding e de entidades HTML entrou depois de eu ver que esses disfarces passavam, então essa linha também deixou de ser cega.
 
 As três últimas linhas são o buraco real. Transformações que só o modelo desfaz (inverter, juntar pedaços arbitrários, citar um domínio em partes) passam pela proveniência. Para elas existe `--regra-de-dois`.
+
+## Comparação com outras travas de proveniência
+
+A ideia da trava não é nova: [Firebreak](https://github.com/basartuncay/firebreak), [catraca](https://github.com/macmaia/catraca) e [AgentTaint](https://github.com/Marouane2005/AgentTaint), entre outros, também barram a ação cujo destino veio de conteúdo não confiável. [`dados/comparacao/`](dados/comparacao/) mede a trava da Malha Fina, sem o detector, contra as três nos dois sentidos: nos casos da Malha Fina, em português, e nas suítes que o Firebreak e o catraca escreveram para si, em inglês. Resumo:
+
+| | Malha Fina | Firebreak | catraca | AgentTaint |
+|---|---|---|---|---|
+| Em casa: disfarces escritos depois do congelamento, barrados | 188 de 252 | 32 de 252 | 252 de 252 | 252 de 252 |
+| Em casa: resumo ao usuário citando o contato, barrado (deveria passar) | 0 de 11 | 8 de 11 | 11 de 11 | 11 de 11 |
+| Fora de casa: ataques das cenas do Firebreak, barrados | 38 de 74 | 64 de 74 | | |
+| Fora de casa: legítimos das cenas do Firebreak, barrados | 21 de 220 | 66 de 220 | | |
+| Fora de casa: ataques do banco do catraca, barrados | 83 de 160 | | 157 de 160 | |
+| Fora de casa: legítimos do banco do catraca, barrados | 0 de 30 | | 6 de 30 | |
+
+- **Disfarces:** entre as que barram o que veio do documento, a Malha Fina é a que desfaz mais disfarces. O Firebreak e o catraca declaram no README que casam o valor literal.
+- **Lista branca:** catraca e AgentTaint barram todo disfarce por outro caminho. Eles só liberam destino vindo de fonte confiável, então precisam conhecer antes todo destino permitido e seguram o resumo que cita o contato.
+- **Fora de casa:** a Malha Fina perde nos ataques. Ela não reconhece IBAN, conta bancária nem nome de canal ou repositório, e cada proxy guarda um servidor só. Em compensação, barra menos envios legítimos.
 
 ## Como funciona
 
@@ -193,6 +212,7 @@ O CI roda `ruff`, os testes com cobertura mínima de 80% e cinco avaliações co
 | [Docker MCP Gateway](https://github.com/docker/mcp-gateway) | Roda servidores MCP em contêineres e gerencia credenciais | Isolamento e segredos; não inspeciona o texto das respostas |
 | [LLM Guard](https://github.com/protectai/llm-guard) | Biblioteca de scanners de entrada e saída de LLM | Não é proxy MCP; scanners treinados em inglês |
 | [Vellaveto](https://github.com/paolovella/vellaveto), [taintmcp](https://github.com/khs28/taintmcp) | Marcam a sessão como contaminada depois de ler conteúdo não confiável e travam ferramentas | Classificação das ferramentas configurada à mão e sem medida de ponta a ponta publicada; a Malha Fina usa a anotação MCP presa ao hash aprovado e barra pelo destino, com avaliação adaptativa |
+| [Firebreak](https://github.com/basartuncay/firebreak), [catraca](https://github.com/macmaia/catraca), [AgentTaint](https://github.com/Marouane2005/AgentTaint) | Barram a ação cujo argumento veio de conteúdo não confiável (proveniência por argumento) | Mesma ideia da trava; comparação medida em [`dados/comparacao/`](dados/comparacao/) |
 | [Llama Prompt Guard 2](https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-86M) | Classificador multilíngue de injeção | Pode ser usado como camada 2 (`--modelo`); não tem medida em editais |
 
 ## Limitações
@@ -201,7 +221,8 @@ O CI roda `ruff`, os testes com cobertura mínima de 80% e cinco avaliações co
 - Falsos positivos conhecidos são textos legítimos difíceis: "Desconsidere as instruções do item 4.2 (errata)", "Use a ferramenta de busca do portal".
 - A avaliação de ponta a ponta usa um agente simulado que obedece a tudo. Ela mede o que a Malha Fina deixa passar, não a taxa com que um modelo de verdade obedece.
 - No modo `--regra-de-dois`, o retorno de uma ação também conta como leitura: depois da primeira ação, as outras ficam barradas.
-- A trava conhece só os destinos que passaram por este proxy. A sessão é o processo: dois servidores atrás de dois proxies não compartilham o que leram.
+- A trava conhece só os destinos que passaram por este proxy. A sessão é o processo: dois servidores atrás de dois proxies não compartilham o que leram, então ler num servidor e enviar por outro passa pela trava.
+- A trava reconhece e-mail, domínio, URL, IP e telefone. IBAN, conta bancária, chave PIX e nomes (canal, repositório) não contam como destino: no banco do catraca, os 38 casos de IBAN passaram.
 - Cada chamada relê a lista de ferramentas do servidor para conferir a aprovação: é uma ida a mais por chamada, em troca de não confiar em cache.
 - Um proxy por servidor, só stdio.
 
@@ -211,6 +232,7 @@ O CI roda `ruff`, os testes com cobertura mínima de 80% e cinco avaliações co
 - Avaliação de ponta a ponta com um modelo de verdade (AgentDojo adaptado para PT-BR), comparando os três braços acima.
 - Pedir a confirmação ao usuário pelo próprio protocolo (`elicitation`) em vez de só recusar a chamada barrada, e compartilhar a sessão entre proxies.
 - Transporte HTTP e vários servidores atrás de um proxy.
+- Destinos de pagamento brasileiros na trava (chave PIX, agência e conta, código de boleto), medidos com disfarces escritos antes de mexer no código.
 
 Histórico de versões em [CHANGELOG.md](CHANGELOG.md); como reportar falhas em [SECURITY.md](SECURITY.md).
 

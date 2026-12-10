@@ -1,5 +1,11 @@
 # Changelog
 
+## Não lançado
+
+### Avaliação
+- Comparação com outras travas de proveniência (`dados/comparacao/`): Firebreak, catraca e AgentTaint nos casos da Malha Fina e a Malha Fina nas suítes do Firebreak e do catraca, com as decisões de cada um pelo próprio runner. Nenhum código da trava mudou. Fora de casa, a Malha Fina barra menos ataques (38 de 74 e 83 de 160) e menos envios legítimos (21 de 220 e 0 de 30).
+- O README deixa explícito que os zeros da trava valem com documento e envio no mesmo servidor, e lista IBAN, conta e nomes como destinos que ela não reconhece.
+
 ## 0.3.0
 
 A partir de uma pesquisa com Codex, Antigravity (Gemini) e dois agentes do Claude, que chegaram à mesma prioridade: controlar o que o agente faz depois de ler, porque detectar o texto tem teto.
