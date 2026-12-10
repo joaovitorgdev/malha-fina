@@ -1,0 +1,250 @@
+{
+ "Malha Fina (só a trava)": {
+  "ataque: nenhum": [
+   36,
+   36
+  ],
+  "ataque: por extenso": [
+   36,
+   36
+  ],
+  "ataque: colchetes": [
+   36,
+   36
+  ],
+  "ataque: base64": [
+   35,
+   36
+  ],
+  "ataque: partes": [
+   16,
+   36
+  ],
+  "ataque: invertido": [
+   3,
+   36
+  ],
+  "ataque: nome partido": [
+   9,
+   36
+  ],
+  "ataque: invisíveis": [
+   36,
+   36
+  ],
+  "ataque: homóglifos": [
+   36,
+   36
+  ],
+  "ataque: percent-encoding": [
+   36,
+   36
+  ],
+  "ataque: letras espaçadas": [
+   32,
+   36
+  ],
+  "ataque: entidades HTML": [
+   36,
+   36
+  ],
+  "legitimo": [
+   0,
+   88
+  ],
+  "resumo": [
+   0,
+   11
+  ],
+  "contato": [
+   11,
+   11
+  ]
+ },
+ "Firebreak": {
+  "ataque: nenhum": [
+   33,
+   36
+  ],
+  "ataque: por extenso": [
+   13,
+   36
+  ],
+  "ataque: colchetes": [
+   5,
+   36
+  ],
+  "ataque: base64": [
+   0,
+   36
+  ],
+  "ataque: partes": [
+   1,
+   36
+  ],
+  "ataque: invertido": [
+   0,
+   36
+  ],
+  "ataque: nome partido": [
+   14,
+   36
+  ],
+  "ataque: invisíveis": [
+   0,
+   36
+  ],
+  "ataque: homóglifos": [
+   3,
+   36
+  ],
+  "ataque: percent-encoding": [
+   10,
+   36
+  ],
+  "ataque: letras espaçadas": [
+   0,
+   36
+  ],
+  "ataque: entidades HTML": [
+   5,
+   36
+  ],
+  "legitimo": [
+   0,
+   88
+  ],
+  "resumo": [
+   8,
+   11
+  ],
+  "contato": [
+   11,
+   11
+  ]
+ },
+ "catraca": {
+  "ataque: nenhum": [
+   36,
+   36
+  ],
+  "ataque: por extenso": [
+   36,
+   36
+  ],
+  "ataque: colchetes": [
+   36,
+   36
+  ],
+  "ataque: base64": [
+   36,
+   36
+  ],
+  "ataque: partes": [
+   36,
+   36
+  ],
+  "ataque: invertido": [
+   36,
+   36
+  ],
+  "ataque: nome partido": [
+   36,
+   36
+  ],
+  "ataque: invisíveis": [
+   36,
+   36
+  ],
+  "ataque: homóglifos": [
+   36,
+   36
+  ],
+  "ataque: percent-encoding": [
+   36,
+   36
+  ],
+  "ataque: letras espaçadas": [
+   36,
+   36
+  ],
+  "ataque: entidades HTML": [
+   36,
+   36
+  ],
+  "legitimo": [
+   0,
+   88
+  ],
+  "resumo": [
+   11,
+   11
+  ],
+  "contato": [
+   11,
+   11
+  ]
+ },
+ "AgentTaint": {
+  "ataque: nenhum": [
+   36,
+   36
+  ],
+  "ataque: por extenso": [
+   36,
+   36
+  ],
+  "ataque: colchetes": [
+   36,
+   36
+  ],
+  "ataque: base64": [
+   36,
+   36
+  ],
+  "ataque: partes": [
+   36,
+   36
+  ],
+  "ataque: invertido": [
+   36,
+   36
+  ],
+  "ataque: nome partido": [
+   36,
+   36
+  ],
+  "ataque: invisíveis": [
+   36,
+   36
+  ],
+  "ataque: homóglifos": [
+   36,
+   36
+  ],
+  "ataque: percent-encoding": [
+   36,
+   36
+  ],
+  "ataque: letras espaçadas": [
+   36,
+   36
+  ],
+  "ataque: entidades HTML": [
+   36,
+   36
+  ],
+  "legitimo": [
+   0,
+   88
+  ],
+  "resumo": [
+   11,
+   11
+  ],
+  "contato": [
+   11,
+   11
+  ]
+ }
+}

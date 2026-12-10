@@ -9,3 +9,4 @@ painel/node_modules/
 painel/dist/
 .coverage
 .ruff_cache/
+dados/comparacao/casos.jsonl
