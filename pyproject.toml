@@ -1,6 +1,6 @@
 [project]
 name = "malha-fina"
-version = "0.2.0"
+version = "0.3.0"
 description = "Gateway de segurança para agentes MCP em PT-BR: detecta injeção indireta em documentos públicos brasileiros e mascara dados pessoais (LGPD)"
 requires-python = ">=3.11"
 dependencies = [

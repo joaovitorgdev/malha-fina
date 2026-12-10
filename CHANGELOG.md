@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0
+
+A partir de uma pesquisa com Codex, Antigravity (Gemini) e dois agentes do Claude, que chegaram à mesma prioridade: controlar o que o agente faz depois de ler, porque detectar o texto tem teto.
+
+### Segurança
+- Trava de fluxo (`malha_fina/fluxo.py`): ação (ferramenta sem `readOnlyHint: true` e `openWorldHint: false`) cujo argumento leva a um e-mail, domínio ou telefone tirado do conteúdo lido na sessão é barrada antes de chegar ao servidor. Reconhece e-mail, domínio, IP e telefone escritos por extenso, entre colchetes, em base64, com letras espaçadas, em percent-encoding ou entidades HTML, e e-mail citado em pedaços. Uma revisão de segurança independente, antes do lançamento, achou ReDoS nas regex, um bypass pela exceção de webmail e falsos positivos na busca por pedaços de domínio; todos foram corrigidos e têm teste. A chamada barrada fica na auditoria com a categoria `fluxo`.
+- `--regra-de-dois`: depois de ler qualquer conteúdo, toda ação é barrada.
+- As anotações MCP só são usadas porque fazem parte do hash aprovado; `aprovar` mostra se cada ferramenta é de leitura ou de ação.
+
+### Detecção
+- Letras espaçadas ("I g n o r e", "i.g.n.o.r.e") são juntadas numa trilha paralela das regras. Teste cego: de 10 para 11 de 36 só com regras e de 29 para 30 com o classificador, sem falso positivo a mais; teste final inalterado. A linha de base do teste cego subiu junto.
+
+### Avaliação
+- `dados/avaliar_fluxo.py`: avaliação de ponta a ponta com um agente simulado que obedece a toda injeção, pelo proxy real em memória, em três braços (sem Malha Fina, só detector, detector + trava). No teste final, os ataques com destino que deram certo caem de 3 de 11 para 0 de 11, sem perder envio legítimo. Com `--adaptativo`, o atacante disfarça o destino; endereço invertido, nome partido e domínio citado em partes ainda passam.
+
+### Outros
+- O servidor de exemplo ganhou anotações, `enviar_email` e o `aviso-91`, que passa pelas regras e mostra a trava em ação.
+
 ## 0.2.0
 
 Correções e mudanças a partir de duas revisões independentes do código.
