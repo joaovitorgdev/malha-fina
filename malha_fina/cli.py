@@ -1,7 +1,7 @@
 """Linha de comando.
   malha-fina aprovar [--pinos arq.json] [--ferramenta NOME ... | --todas] -- <comando do servidor MCP> [args]
   malha-fina proxy   [--pinos arq.json] [--confiar-no-primeiro-uso] [--email] [--otel] [--regra-de-dois]
-                     -- <servidor> [args]
+                     [--sessao-compartilhada arq.db [--validade-sessao HORAS]] -- <servidor> [args]
   malha-fina verificar "texto"                   (ou texto pela entrada padrão)
   malha-fina avaliar [benchmark.jsonl] [--conferir]
   malha-fina painel  [--porta 8765] [--demo]
@@ -52,6 +52,16 @@ def _proxy(args) -> None:
     from malha_fina.proxy import criar_proxy
 
     alvo, detector = _servidor(args), _detector(args)
+    sessao = Sessao(estrito=args.regra_de_dois, confiavel=args.conteudo_confiavel)
+    if args.sessao_compartilhada:
+        from malha_fina.sessao_compartilhada import SessaoCompartilhada
+
+        sessao = SessaoCompartilhada(
+            args.sessao_compartilhada,
+            estrito=args.regra_de_dois,
+            validade=args.validade_sessao * 3600,
+            confiavel=args.conteudo_confiavel,
+        )
     if args.otel:
         _ligar_otel()
 
@@ -64,7 +74,7 @@ def _proxy(args) -> None:
                 pinos=pinos,
                 auditoria=Auditoria(),
                 mascarar_email=args.email,
-                sessao=Sessao(estrito=args.regra_de_dois),
+                sessao=sessao,
             )
             async with stdio_server() as (leitura, escrita):
                 await servidor.run(leitura, escrita, servidor.create_initialization_options())
@@ -193,6 +203,13 @@ def separar_servidor(comando: list[str]) -> list[str]:
     return comando[1:] if comando[:1] == ["--"] else comando
 
 
+def _horas(valor: str) -> float:
+    horas = float(valor)
+    if not 0 < horas <= 24 * 365:  # 0, negativa ou nan desligariam a trava; inf deixaria o arquivo crescer
+        raise argparse.ArgumentTypeError(f"precisa estar entre 0 e 8760 horas, não {valor}")
+    return horas
+
+
 def criar_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="malha-fina", description="Gateway de segurança para agentes MCP em PT-BR")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -214,6 +231,25 @@ def criar_parser() -> argparse.ArgumentParser:
         "--regra-de-dois",
         action="store_true",
         help="depois de ler qualquer conteúdo, barra toda ação (não só as com destino vindo do documento)",
+    )
+    px.add_argument(
+        "--sessao-compartilhada",
+        metavar="ARQUIVO",
+        help="arquivo SQLite da sessão da trava; use o mesmo em todos os proxies do agente para que a ação num "
+        "servidor veja o que foi lido em outro",
+    )
+    px.add_argument(
+        "--validade-sessao",
+        type=_horas,
+        default=12.0,
+        metavar="HORAS",
+        help="por quantas horas uma leitura conta na sessão compartilhada (padrão: 12)",
+    )
+    px.add_argument(
+        "--conteudo-confiavel",
+        action="store_true",
+        help="servidor cujo conteúdo só o usuário escreve (as notas dele): o que ele devolve não entra na sessão "
+        "da trava, mas as ações dele continuam conferidas. Nunca em caixa de entrada, agenda com convites ou web",
     )
     _opcoes_detector(px)
     px.add_argument("comando", nargs=argparse.REMAINDER)

@@ -14,7 +14,8 @@ e esse lugar (e-mail, domínio, telefone) quase sempre veio escrito no próprio 
   também conta se o usuário e o nome do domínio aparecem citados em pedaços, perto um do outro.
 - **Regra de dois** (`estrito`): depois de ler qualquer conteúdo, nenhuma ação passa (Meta, "Agents Rule of Two").
 
-Sessão = um processo do proxy (um cliente por stdio).
+Sessão = um processo do proxy (um cliente por stdio), ou um arquivo compartilhado entre os proxies do mesmo agente
+(`sessao_compartilhada.py`).
 """
 
 import html
@@ -107,7 +108,8 @@ def _depois(texto: str, a: str, b: str) -> bool:
     inicio = texto.find(a)
     while inicio != -1:
         fim = inicio + len(a)
-        if b in texto[fim : fim + JANELA_PEDACOS + len(b)]:
+        # "|" separa leituras: o fim de uma e o começo da seguinte não formam um e-mail
+        if b in texto[fim : fim + JANELA_PEDACOS + len(b)].split("|", 1)[0]:
             return True
         inicio = texto.find(a, inicio + 1)
     return False
@@ -120,9 +122,15 @@ class Sessao:
     compacto: str = ""  # o conteúdo lido só com letras e dígitos, para achar e-mails citados em pedaços
     digitos: str = ""
     leu_conteudo: bool = False  # na regra de dois, o retorno de uma ação também conta como leitura
+    # Servidor cujo conteúdo só o próprio usuário escreve (as notas dele): o que ele devolve não vira origem não
+    # confiável, mas as ações dele continuam conferidas. Nunca caixa de entrada, convites ou páginas: terceiros
+    # escrevem nelas, e é por elas que a injeção chega.
+    confiavel: bool = False
 
     def observar(self, texto: str) -> None:
         """Registra o que o agente acabou de receber do servidor."""
+        if self.confiavel:
+            return
         self.leu_conteudo = True
         versoes = _versoes(texto)
         self.vistos |= _destinos_em(versoes)
