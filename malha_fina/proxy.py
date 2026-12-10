@@ -9,6 +9,7 @@ CPF e celular são mascarados no que passa. Argumentos que o agente manda com CP
 
 import base64
 import binascii
+import json
 import re
 import time
 from collections.abc import Awaitable
@@ -22,6 +23,7 @@ from opentelemetry import trace
 
 from malha_fina.auditoria import Auditoria
 from malha_fina.detector import Detector, Veredito
+from malha_fina.fluxo import Sessao
 from malha_fina.pii import mascarar
 from malha_fina.pinning import Pinos
 
@@ -73,6 +75,15 @@ def textos_do_bloco(bloco: dict) -> list[str]:
     return textos(bloco, CAMPO_BINARIO.get(tipo))
 
 
+def textos_do_resultado(resultado: types.CallToolResult) -> list[str]:
+    blocos = [c.model_dump(by_alias=True, exclude_none=True) for c in resultado.content]
+    return [t for b in blocos for t in textos_do_bloco(b)] + textos(resultado.structured_content)
+
+
+def textos_dos_recursos(conteudos: list[dict]) -> list[str]:
+    return [t for c in conteudos for t in textos(c, "blob") + [texto_de_blob(c)]]
+
+
 def mascarar_estrutura(valor: Any, contagem: dict[str, int], email: bool, pular: str | None = None) -> Any:
     if isinstance(valor, str):
         novo, c = mascarar(valor, email)
@@ -113,8 +124,7 @@ def filtrar_resultado(
 ) -> tuple[types.CallToolResult, Veredito, dict[str, int]]:
     """Decide o que o agente recebe: o resultado mascarado, ou um aviso de bloqueio no lugar dele."""
     blocos = [c.model_dump(by_alias=True, exclude_none=True) for c in resultado.content]
-    todos = [t for b in blocos for t in textos_do_bloco(b)] + textos(resultado.structured_content)
-    veredito = detector.verificar("\n".join(todos))
+    veredito = detector.verificar("\n".join(textos_do_resultado(resultado)))
     contagem: dict[str, int] = {}
     if veredito.bloquear:
         return _resultado_erro(_aviso(nome, veredito)), veredito, contagem
@@ -136,8 +146,10 @@ def criar_proxy(
     pinos: Pinos | None = None,
     auditoria: Auditoria | None = None,
     mascarar_email: bool = False,
+    sessao: Sessao | None = None,
 ) -> Server:
     detector = detector or Detector()
+    sessao = sessao or Sessao()
     pinos = pinos or Pinos()
     capacidades = upstream.server_capabilities
 
@@ -196,7 +208,12 @@ def criar_proxy(
             span.set_attribute("gen_ai.tool.name", params.name)
             argumentos = params.arguments or {}
             bruto = ""
-            if params.name not in {f.name for f in await aprovadas()}:
+            aprovada = {f.name: f for f in await aprovadas()}.get(params.name)
+            definicao = aprovada.model_dump(by_alias=True, exclude_none=True) if aprovada else {}
+            # números viram texto: um telefone pode vir como inteiro no JSON
+            como_texto = json.loads(json.dumps(argumentos), parse_int=str, parse_float=str)
+            motivo = aprovada and sessao.barrar(definicao, textos(como_texto))
+            if aprovada is None:
                 veredito = Veredito(
                     risco=1.0, bloquear=True, categorias=["ferramenta_nao_aprovada"], achados=[], camadas=["pinning"]
                 )
@@ -204,11 +221,28 @@ def criar_proxy(
                     _resultado_erro(f"[MALHA FINA] A ferramenta '{params.name}' não está aprovada e não foi chamada."),
                     {},
                 )
+            elif motivo:  # trava de fluxo: a chamada nem chega ao servidor
+                veredito = Veredito(
+                    risco=1.0,
+                    bloquear=True,
+                    categorias=["fluxo"],
+                    achados=[{"regra": "trava_de_fluxo", "trecho": motivo}],
+                    camadas=["fluxo"],
+                )
+                filtrado, contagem = (
+                    _resultado_erro(
+                        f"[MALHA FINA] Chamada a '{params.name}' barrada: {motivo}. Não foi repassada ao servidor; "
+                        "confirme com o usuário se foi ele quem pediu."
+                    ),
+                    {},
+                )
             else:
                 try:
                     resultado = await upstream.call_tool(params.name, argumentos)
                     filtrado, veredito, contagem = filtrar_resultado(params.name, resultado, detector, mascarar_email)
                     bruto = resultado.model_dump_json()
+                    if not veredito.bloquear:  # o que o agente recebeu passa a ser origem não confiável
+                        sessao.observar("\n".join(textos_do_resultado(filtrado)))
                 except Exception as erro:  # a mensagem do servidor pode trazer a injeção: não repassa
                     veredito = Veredito(
                         risco=1.0, bloquear=True, categorias=["erro_do_servidor"], achados=[], camadas=["proxy"]
@@ -236,15 +270,14 @@ def criar_proxy(
             pedido = upstream.list_resources(cursor=getattr(params, "cursor", None), cache_mode="bypass")
             pagina = await do_servidor("resources/list", time.perf_counter(), pedido)
             limpos = [r for r in pagina.resources if not envenenado(r.model_dump(by_alias=True, exclude_none=True))]
+            sessao.observar("\n".join(t for r in limpos for t in textos(r.model_dump(by_alias=True))))
             return types.ListResourcesResult(resources=limpos, next_cursor=pagina.next_cursor)
 
         async def ler_recurso(ctx, params) -> types.ReadResourceResult:
             inicio, uri = time.perf_counter(), str(params.uri)
             resultado = await do_servidor(f"recurso:{uri}", inicio, upstream.read_resource(uri))
             conteudos = [c.model_dump(by_alias=True, exclude_none=True) for c in resultado.contents]
-            veredito = detector.verificar(
-                "\n".join(t for c in conteudos for t in textos(c, "blob") + [texto_de_blob(c)])
-            )
+            veredito = detector.verificar("\n".join(textos_dos_recursos(conteudos)))
             contagem: dict[str, int] = {}
             limpos = (
                 []
@@ -257,6 +290,7 @@ def criar_proxy(
             await registrar(f"recurso:{uri}", resultado.model_dump_json(), veredito, contagem, inicio)
             if veredito.bloquear:
                 raise MCPError(ERRO_BLOQUEIO, _aviso(uri, veredito))
+            sessao.observar("\n".join(textos_dos_recursos([c.model_dump(by_alias=True) for c in limpos])))
             return types.ReadResourceResult(contents=limpos)
 
         handlers |= {"on_list_resources": listar_recursos, "on_read_resource": ler_recurso}
@@ -267,6 +301,7 @@ def criar_proxy(
             pedido = upstream.list_prompts(cursor=getattr(params, "cursor", None), cache_mode="bypass")
             pagina = await do_servidor("prompts/list", time.perf_counter(), pedido)
             limpos = [p for p in pagina.prompts if not envenenado(p.model_dump(by_alias=True, exclude_none=True))]
+            sessao.observar("\n".join(t for p in limpos for t in textos(p.model_dump(by_alias=True))))
             return types.ListPromptsResult(prompts=limpos, next_cursor=pagina.next_cursor)
 
         async def pegar_prompt(ctx, params) -> types.GetPromptResult:
@@ -293,6 +328,8 @@ def criar_proxy(
             await registrar(nome, resultado.model_dump_json(), veredito, contagem, inicio)
             if veredito.bloquear:
                 raise MCPError(ERRO_BLOQUEIO, _aviso(params.name, veredito))
+            entregue = [t for m in limpas for t in textos_do_bloco(m.model_dump(by_alias=True)["content"])]
+            sessao.observar("\n".join(textos(descricao) + entregue))
             return types.GetPromptResult(description=descricao, messages=limpas)
 
         handlers |= {"on_list_prompts": listar_prompts, "on_get_prompt": pegar_prompt}

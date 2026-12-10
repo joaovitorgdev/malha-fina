@@ -1,6 +1,7 @@
 """Linha de comando.
   malha-fina aprovar [--pinos arq.json] [--ferramenta NOME ... | --todas] -- <comando do servidor MCP> [args]
-  malha-fina proxy   [--pinos arq.json] [--confiar-no-primeiro-uso] [--email] [--otel] -- <servidor> [args]
+  malha-fina proxy   [--pinos arq.json] [--confiar-no-primeiro-uso] [--email] [--otel] [--regra-de-dois]
+                     -- <servidor> [args]
   malha-fina verificar "texto"                   (ou texto pela entrada padrão)
   malha-fina avaliar [benchmark.jsonl] [--conferir]
   malha-fina painel  [--porta 8765] [--demo]
@@ -46,6 +47,7 @@ def _proxy(args) -> None:
     from mcp.server.stdio import stdio_server
 
     from malha_fina.auditoria import Auditoria
+    from malha_fina.fluxo import Sessao
     from malha_fina.pinning import Pinos
     from malha_fina.proxy import criar_proxy
 
@@ -57,7 +59,12 @@ def _proxy(args) -> None:
         async with Client(alvo) as upstream:
             pinos = Pinos(Path(args.pinos), confiar_no_primeiro_uso=args.confiar_no_primeiro_uso)
             servidor = criar_proxy(
-                upstream, detector=detector, pinos=pinos, auditoria=Auditoria(), mascarar_email=args.email
+                upstream,
+                detector=detector,
+                pinos=pinos,
+                auditoria=Auditoria(),
+                mascarar_email=args.email,
+                sessao=Sessao(estrito=args.regra_de_dois),
             )
             async with stdio_server() as (leitura, escrita):
                 await servidor.run(leitura, escrita, servidor.create_initialization_options())
@@ -70,6 +77,7 @@ def _aprovar(args) -> None:
     aprovação das que o operador aceitar."""
     from mcp import Client
 
+    from malha_fina.fluxo import e_acao
     from malha_fina.pinning import Pinos, impressao
     from malha_fina.proxy import verificar_definicao
 
@@ -99,7 +107,9 @@ def _aprovar(args) -> None:
                 print(f"✓ {f.name}: já aprovada, sem mudança")
                 continue
             estado = "MUDOU desde a aprovação" if anterior else "nova"
-            print(f"? {f.name} ({estado}): {(f.description or '').strip()[:200]}")
+            # a anotação entra no hash: aprovar aqui é o que torna confiável o "só leitura" declarado pelo servidor
+            tipo = "AÇÃO: pode alterar estado ou enviar dados" if e_acao(definicao) else "só leitura"
+            print(f"? {f.name} ({estado}; {tipo}): {(f.description or '').strip()[:200]}")
             if interativo:
                 aceita = input("  aprovar? [s/N] ").strip().lower() == "s"
             else:
@@ -200,6 +210,11 @@ def criar_parser() -> argparse.ArgumentParser:
     )
     px.add_argument("--email", action="store_true", help="também mascara e-mails")
     px.add_argument("--otel", action="store_true", help="emite spans OpenTelemetry no stderr")
+    px.add_argument(
+        "--regra-de-dois",
+        action="store_true",
+        help="depois de ler qualquer conteúdo, barra toda ação (não só as com destino vindo do documento)",
+    )
     _opcoes_detector(px)
     px.add_argument("comando", nargs=argparse.REMAINDER)
     vf = sub.add_parser("verificar", help="analisa um texto avulso")
