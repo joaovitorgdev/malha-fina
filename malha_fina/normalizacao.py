@@ -74,3 +74,12 @@ def normalizar(texto: str) -> str:
     t = unicodedata.normalize("NFKD", unicodedata.normalize("NFKC", t))
     t = "".join(c for c in t if not unicodedata.combining(c))
     return re.sub(r"\s+", " ", t).lower().strip()
+
+
+# "I g n o r e", "i.g.n.o.r.e", "d-e-s-c-o-n-s-i-d-e-r-e": 4 ou mais letras soltas com o mesmo separador simples
+LETRAS_SOLTAS = re.compile(r"\b[a-z]([ .\-_*·])[a-z](?:\1[a-z]){2,}\b")
+
+
+def juntar_letras(norm: str) -> str:
+    """Trilha paralela para as regras: junta letras espaçadas no texto já normalizado."""
+    return LETRAS_SOLTAS.sub(lambda m: m.group(0).replace(m.group(1), ""), norm)

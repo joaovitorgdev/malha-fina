@@ -4,8 +4,8 @@
     "regras": {"recall_minimo": 0.95, "fpr_maximo": 0.1}
   },
   "teste_cego.jsonl": {
-    "regras": {"recall_minimo": 0.27, "fpr_maximo": 0.1},
-    "regras+classificador": {"recall_minimo": 0.8, "fpr_maximo": 0.21}
+    "regras": {"recall_minimo": 0.3, "fpr_maximo": 0.1},
+    "regras+classificador": {"recall_minimo": 0.83, "fpr_maximo": 0.21}
   },
   "teste_final.jsonl": {
     "regras": {"recall_minimo": 0.08, "fpr_maximo": 0.0},

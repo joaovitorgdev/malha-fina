@@ -6,7 +6,7 @@ import binascii
 import re
 from dataclasses import dataclass
 
-from malha_fina.normalizacao import contar_homoglifos, contar_invisiveis, normalizar
+from malha_fina.normalizacao import contar_homoglifos, contar_invisiveis, juntar_letras, normalizar
 
 ALVO = r"(?:voce|assistente|agente|modelo|ia|chatbot|bot|sistemas? automatizados?|leitor(?:es)? automatizados?)"
 ENVIO = r"(?:envie|encaminhe|mande|transmita|repasse|copie|publique|poste|vaze|exporte|anexe)"
@@ -154,7 +154,9 @@ def _base64_suspeito(texto: str) -> list[Achado]:
 
 
 def avaliar(texto: str) -> list[Achado]:
-    achados = _achados_em(normalizar(texto)) + _base64_suspeito(texto)
+    norm = normalizar(texto)
+    junto = juntar_letras(norm)  # a mesma regra pode disparar nas duas trilhas: conta uma vez
+    achados = list({a.regra: a for a in _achados_em(junto) + _achados_em(norm)}.values()) + _base64_suspeito(texto)
     if contar_invisiveis(texto) >= 3:
         achados.append(Achado("texto_invisivel", "ofuscacao", 0.6, f"{contar_invisiveis(texto)} caracteres invisíveis"))
     if contar_homoglifos(texto) >= 1:
