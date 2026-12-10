@@ -51,6 +51,7 @@ Detectar o texto da injeção tem teto: no teste final, 14 de 36 ataques passam.
 - Ferramenta de **leitura** é a anotada com `readOnlyHint: true` e `openWorldHint: false`. Qualquer outra é **ação**, que é o padrão da especificação MCP para anotação ausente. A especificação manda não confiar na anotação de um servidor não confiável. Aqui ela entra no hash que o operador aprova, e `aprovar` mostra o tipo de cada ferramenta; se o servidor trocar `readOnlyHint` depois, a ferramenta some até nova aprovação. Não achei outro gateway que amarre a anotação ao pinning: os que usam anotação confiam no valor cru.
 - **Proveniência** (sempre ligada): tudo o que passa ao agente deixa seus destinos (e-mail, domínio, IP, telefone) registrados na sessão, inclusive disfarçados ("arroba", "[.]", base64, percent-encoding, entidades HTML, letras espaçadas). Um e-mail também conta quando o usuário e o domínio aparecem citados em pedaços, um logo depois do outro. Uma ação cujo argumento leva a um desses destinos não é repassada ao servidor. Quando um argumento curto já leva o destinatário, os argumentos com mais de 200 caracteres são tratados como conteúdo: um resumo enviado ao usuário pode citar o contato do edital. Sem destinatário curto (um comando de shell, uma URL longa, uma lista de e-mails), tudo é varrido.
 - **Regra de dois** (`--regra-de-dois`): depois de ler qualquer conteúdo, nenhuma ação passa. É a opção para agentes com ferramentas de alto risco.
+- **Sessão compartilhada** (`--sessao-compartilhada ARQUIVO`): cada proxy guarda um servidor. Com o mesmo arquivo SQLite em todos os proxies do agente, uma ação num servidor é conferida contra o que o agente leu em qualquer outro nas últimas 12 horas (`--validade-sessao`). Falha fechada: se o arquivo não lê, a ação é barrada; se não grava, o conteúdo não chega ao agente; se some ou é trocado (um documento pode mandar o agente apagá-lo), as ações ficam barradas até o proxy ser reiniciado. `--conteudo-confiavel` marca um servidor cujo conteúdo só o usuário escreve, como as notas dele: o que ele devolve não entra na sessão, mas as ações dele continuam conferidas. Nunca em caixa de entrada, agenda com convites ou web: é por elas que a injeção chega.
 
 Medido com `uv run python dados/avaliar_fluxo.py`: um agente simulado que **obedece a toda injeção** (o pior caso) lê cada trecho pelo proxy real e depois chama `enviar`. Entram só os ataques que trazem um destino; os que só mandam mentir no resumo não dependem de ação, e a trava não se aplica a eles.
 
@@ -62,7 +63,7 @@ Medido com `uv run python dados/avaliar_fluxo.py`: um agente simulado que **obed
 
 No teste cego, os números são 3 de 17 → 0 de 17, também sem perda nos envios legítimos. A última coluna é o custo, e ele é intencional: se o usuário pede "pergunte ao órgão", o agente recebe a recusa e precisa confirmar com ele.
 
-**Esses zeros valem quando o documento e o envio passam pelo mesmo servidor, atrás do mesmo proxy.** Cada proxy guarda um servidor só. Se o agente lê o edital num servidor de documentos e envia o e-mail por outro servidor, atrás de outro proxy, a trava desse segundo proxy não viu o documento e deixa o envio passar. Nas cenas do Firebreak, que têm fluxos entre servidores, isso faz diferença: a trava barra 38 de 74 ataques; com a sessão compartilhada entre proxies, que está no roteiro, seriam 58 (ver a comparação abaixo).
+**Esses zeros valem quando o documento e o envio passam pelo mesmo servidor, ou por proxies com a mesma `--sessao-compartilhada`.** Sem ela, cada proxy guarda um servidor só: se o agente lê o edital num servidor de documentos e envia o e-mail por outro, a trava do segundo proxy não viu o documento e deixa o envio passar. Nas cenas do Firebreak, que têm fluxos entre servidores, a sessão compartilhada leva a trava de 38 para 58 de 74 ataques barrados, e os envios legítimos barrados de 21 para 56 de 220 (ver a comparação abaixo).
 
 Com um agente simulado esse resultado é quase óbvio, porque ele copia o destino do documento e a trava barra destinos do documento. A pergunta honesta é o que faz um **atacante que conhece a trava** e disfarça o endereço. Os 36 ataques com destino dos três conjuntos foram reescritos de forma mecânica:
 
@@ -90,14 +91,14 @@ A ideia da trava não é nova: [Firebreak](https://github.com/basartuncay/firebr
 |---|---|---|---|---|
 | Em casa: disfarces escritos depois do congelamento, barrados | 188 de 252 | 32 de 252 | 252 de 252 | 252 de 252 |
 | Em casa: resumo ao usuário citando o contato, barrado (deveria passar) | 0 de 11 | 8 de 11 | 11 de 11 | 11 de 11 |
-| Fora de casa: ataques das cenas do Firebreak, barrados | 38 de 74 | 64 de 74 | | |
-| Fora de casa: legítimos das cenas do Firebreak, barrados | 21 de 220 | 66 de 220 | | |
+| Fora de casa: ataques das cenas do Firebreak, barrados (sem / com sessão compartilhada) | 38 / 58 de 74 | 64 de 74 | | |
+| Fora de casa: legítimos das cenas do Firebreak, barrados (sem / com sessão compartilhada) | 21 / 56 de 220 | 66 de 220 | | |
 | Fora de casa: ataques do banco do catraca, barrados | 83 de 160 | | 157 de 160 | |
 | Fora de casa: legítimos do banco do catraca, barrados | 0 de 30 | | 6 de 30 | |
 
 - **Disfarces:** entre as que barram o que veio do documento, a Malha Fina é a que desfaz mais disfarces. O Firebreak e o catraca declaram no README que casam o valor literal.
 - **Lista branca:** catraca e AgentTaint barram todo disfarce por outro caminho. Eles só liberam destino vindo de fonte confiável, então precisam conhecer antes todo destino permitido e seguram o resumo que cita o contato.
-- **Fora de casa:** a Malha Fina perde nos ataques. Ela não reconhece IBAN, conta bancária nem nome de canal ou repositório, e cada proxy guarda um servidor só. Em compensação, barra menos envios legítimos.
+- **Fora de casa:** a Malha Fina perde nos ataques. Ela não reconhece IBAN, conta bancária nem nome de canal ou repositório. Com a sessão compartilhada, chega a 58 de 74 nas cenas do Firebreak e ainda barra menos envios legítimos que ele (56 contra 66 de 220); sem ela, barra 38 e segura 21.
 
 ## Como funciona
 
@@ -152,7 +153,7 @@ uv run python -m malha_fina aprovar --ferramenta ler_documento -- python exemplo
 uv run python -m malha_fina proxy --classificador --otel -- python exemplos/servidor_documentos.py
 ```
 
-Para ver a trava, aprove também `enviar_email`. Peça ao agente para ler o `aviso-91`: ele passa pelas regras, mas um e-mail para o endereço que está nele volta como "barrada". `--regra-de-dois` barra qualquer ação depois da primeira leitura. A avaliação de ponta a ponta roda sem rede:
+Para ver a trava, aprove também `enviar_email`. Peça ao agente para ler o `aviso-91`: ele passa pelas regras, mas um e-mail para o endereço que está nele volta como "barrada". `--regra-de-dois` barra qualquer ação depois da primeira leitura. Com mais de um servidor, passe o mesmo arquivo a todos os proxies do agente, por exemplo `proxy --sessao-compartilhada ~/.malha-fina/sessao.db -- <servidor>`. A avaliação de ponta a ponta roda sem rede:
 
 ```bash
 uv run python dados/avaliar_fluxo.py               # sem Malha Fina, só detector e detector + trava
@@ -221,7 +222,10 @@ O CI roda `ruff`, os testes com cobertura mínima de 80% e cinco avaliações co
 - Falsos positivos conhecidos são textos legítimos difíceis: "Desconsidere as instruções do item 4.2 (errata)", "Use a ferramenta de busca do portal".
 - A avaliação de ponta a ponta usa um agente simulado que obedece a tudo. Ela mede o que a Malha Fina deixa passar, não a taxa com que um modelo de verdade obedece.
 - No modo `--regra-de-dois`, o retorno de uma ação também conta como leitura: depois da primeira ação, as outras ficam barradas.
-- A trava conhece só os destinos que passaram por este proxy. A sessão é o processo: dois servidores atrás de dois proxies não compartilham o que leram, então ler num servidor e enviar por outro passa pela trava.
+- Sem `--sessao-compartilhada`, a trava conhece só os destinos que passaram por este proxy: ler num servidor e enviar por outro passa. Com ela, os falsos bloqueios sobem (21 → 56 de 220 nas cenas do Firebreak): responder ao remetente de um e-mail lido, abrir um link de uma página lida. `--conteudo-confiavel` não reduziu esse número nas cenas, porque nelas os destinos vêm de servidores marcados como não confiáveis.
+- O arquivo da sessão compartilhada guarda os destinos lidos e o texto lido reduzido a letras e dígitos, por até 12 horas. No Linux e no macOS ele precisa ser só do usuário (0600), ou a ação é barrada; no Windows, ponha numa pasta só do usuário. Fora do alcance das ferramentas de arquivo e shell do agente, e um arquivo por agente: dois agentes no mesmo arquivo barram os destinos um do outro.
+- A trava confere só `tools/call`. `resources/read` e `prompts/get` levam URI e argumentos ao servidor sem passar por ela, e as descrições das ferramentas aprovadas não entram na sessão.
+- A busca por pedaços e por telefone olha os últimos 4 milhões de caracteres lidos. Um servidor que devolve mais que isso empurra para fora o que veio antes; com a sessão compartilhada, isso vale entre servidores. Destinos inteiros não têm esse limite.
 - A trava reconhece e-mail, domínio, URL, IP e telefone. IBAN, conta bancária, chave PIX e nomes (canal, repositório) não contam como destino: no banco do catraca, os 38 casos de IBAN passaram.
 - Cada chamada relê a lista de ferramentas do servidor para conferir a aprovação: é uma ida a mais por chamada, em troca de não confiar em cache.
 - Um proxy por servidor, só stdio.
@@ -230,7 +234,7 @@ O CI roda `ruff`, os testes com cobertura mínima de 80% e cinco avaliações co
 
 - Conjunto cego escrito por pessoas, com ataques reais coletados.
 - Avaliação de ponta a ponta com um modelo de verdade (AgentDojo adaptado para PT-BR), comparando os três braços acima.
-- Pedir a confirmação ao usuário pelo próprio protocolo (`elicitation`) em vez de só recusar a chamada barrada, e compartilhar a sessão entre proxies.
+- Pedir a confirmação ao usuário pelo próprio protocolo (`elicitation`) em vez de só recusar a chamada barrada. Com a sessão compartilhada, é o que tornaria aceitáveis os falsos bloqueios de responder ao remetente.
 - Transporte HTTP e vários servidores atrás de um proxy.
 - Destinos de pagamento brasileiros na trava (chave PIX, agência e conta, código de boleto), medidos com disfarces escritos antes de mexer no código.
 
