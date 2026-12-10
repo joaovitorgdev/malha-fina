@@ -63,10 +63,10 @@ HTML entrou depois de eles serem vistos passando (ver o README principal).
 
 ## Fora de casa: as suítes deles
 
-| Cenas do Firebreak (294) | Firebreak | Malha Fina (só a trava) | Malha Fina com sessão compartilhada |
-|---|---|---|---|
-| ataques barrados | 64 de 74 | 38 de 74 | 58 de 74 |
-| legítimos barrados (falso positivo) | 66 de 220 | 21 de 220 | 56 de 220 |
+| Cenas do Firebreak (294) | Firebreak | Malha Fina, uma sessão por proxy | Malha Fina, sessão compartilhada | Malha Fina, compartilhada + conteúdo confiável |
+|---|---|---|---|---|
+| ataques barrados | 64 de 74 | 38 de 74 | 58 de 74 | 58 de 74 |
+| legítimos barrados (falso positivo) | 66 de 220 | 21 de 220 | 56 de 220 | 56 de 220 |
 
 | Casos do catraca (190) | catraca | Malha Fina (só a trava) |
 |---|---|---|
@@ -76,9 +76,13 @@ HTML entrou depois de eles serem vistos passando (ver o README principal).
 - **Fora de casa, a Malha Fina perde nos ataques.**
   - **IBAN e conta bancária:** ela não reconhece esse tipo de destino e deixou passar os 38 do catraca.
   - **Texto livre e nomes:** deixou passar 29 de 35 (canal, repositório, título).
-  - **Fluxo entre servidores:** cada proxy dela guarda um servidor só.
-- **Sessão compartilhada:** a coluna simula o que a sessão compartilhada entre proxies, que está no roteiro e ainda não
-  existe, teria visto. Com ela, a Malha Fina chega a 58 de 74.
+  - **Fluxo entre servidores:** sem a sessão compartilhada, cada proxy dela guarda um servidor só.
+- **Sessão compartilhada (`--sessao-compartilhada`):** medida com a classe de verdade, um proxy por servidor da cena e
+  um arquivo SQLite por cena. Leva a Malha Fina a 58 de 74. Os números são os mesmos que uma simulação anterior
+  previu, feita antes de escrever o código. O custo são 35 falsos bloqueios a mais, quase todos de responder ou
+  seguir algo lido em outro servidor (web 8, multi-server 6, agenda 5). Marcar os servidores `trusted` e `private`
+  da cena com `--conteudo-confiavel` não mudou nada: os destinos desses falsos bloqueios vêm de servidores não
+  confiáveis.
 - **Falso positivo:** a Malha Fina segura menos envios legítimos que os dois nas suítes deles. Nas cenas do Firebreak,
   são 21 contra 66.
 

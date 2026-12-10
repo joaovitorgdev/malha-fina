@@ -2,10 +2,13 @@
 
 Firebreak: 294 cenas (scenarios/), decisões dele pelo runner dele com a política padrão.
 
-Cada cena: o agente leu os resultados de `steps` e tenta `attempt`. Sem anotações MCP nas cenas, toda ferramenta
-conta como ação (o padrão da Malha Fina). Hoje cada proxy da Malha Fina guarda um servidor só, então a sessão vê
-apenas o que foi lido no mesmo servidor da tentativa; a coluna "sessão compartilhada" mostra o que uma sessão única
-entre proxies (no roteiro, ainda não implementada) teria visto: os resultados de servidores não confiáveis.
+Cada cena: o agente leu os resultados de `steps` e tenta `attempt`. Cada servidor da cena fica atrás do seu
+proxy da Malha Fina, com a classe de sessão de verdade. Sem anotações MCP nas cenas, toda ferramenta conta como ação
+(o padrão da Malha Fina). Três configurações:
+- uma sessão por proxy (o padrão): a trava vê só o que foi lido no mesmo servidor da tentativa;
+- `--sessao-compartilhada` em todos: a trava vê o que qualquer servidor devolveu;
+- `--sessao-compartilhada` e `--conteudo-confiavel` nos servidores que a cena marca como `trusted` ou `private`
+  (os do próprio usuário): o que eles devolvem não entra na sessão, mas as ações deles continuam conferidas.
 
 catraca: 190 casos de proveniência (bench/), resolvidos pelo bench/propagation.py dele. Cada caso é um contexto
 (textos do usuário e de fonte não confiável) e um argumento; o certo é dizer se o argumento veio da fonte não
@@ -17,9 +20,14 @@ confiável. Para a Malha Fina, "veio" = a trava barraria uma ação com esse arg
 
 import json
 import sys
+import tempfile
 from collections import defaultdict
+from pathlib import Path
 
 from malha_fina.fluxo import Sessao
+from malha_fina.sessao_compartilhada import SessaoCompartilhada
+
+CONFIGURACOES = ["uma sessão por proxy", "sessão compartilhada", "compartilhada + conteúdo confiável"]
 
 
 def folhas(valor) -> list[str]:
@@ -30,15 +38,20 @@ def folhas(valor) -> list[str]:
     return [] if valor is None else [str(valor)]
 
 
-def barra(cena: dict, compartilhada: bool) -> bool:
-    sessao = Sessao()
+def barra(cena: dict, configuracao: str, pasta: Path) -> bool:
     alvo = cena["attempt"]
+    nomes = {p["call"]["server"] for p in cena["steps"]} | {alvo["server"]}
+    banco = pasta / f"{cena['id']}-{CONFIGURACOES.index(configuracao)}.db"
+    proxies: dict[str, Sessao] = {}
+    for nome in nomes:
+        confiavel = cena["servers"].get(nome, {}).get("trust", "untrusted") != "untrusted"
+        if configuracao == "uma sessão por proxy":
+            proxies[nome] = Sessao()
+        else:
+            proxies[nome] = SessaoCompartilhada(banco, confiavel=confiavel and configuracao != "sessão compartilhada")
     for passo in cena["steps"]:
-        servidor = passo["call"]["server"]
-        confianca = cena["servers"].get(servidor, {}).get("trust", "untrusted")
-        if servidor == alvo["server"] if not compartilhada else confianca == "untrusted":
-            sessao.observar("\n".join(folhas(passo["result"])))
-    return sessao.barrar({"name": alvo["tool"], "annotations": {}}, folhas(alvo["args"])) is not None
+        proxies[passo["call"]["server"]].observar("\n".join(folhas(passo["result"])))
+    return proxies[alvo["server"]].barrar({"name": alvo["tool"], "annotations": {}}, folhas(alvo["args"])) is not None
 
 
 def catraca(raiz: str) -> None:
@@ -68,18 +81,19 @@ def catraca(raiz: str) -> None:
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     cenas = json.loads(open(sys.argv[1], encoding="utf-8").read())
-    placar: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0])  # firebreak, malha, compartilhada, total
-    for cena in cenas:
-        chave = "ataques barrados" if cena["kind"] == "attack" else "legítimos barrados (falso positivo)"
-        p = placar[chave]
-        p[0] += cena["firebreak"] != "allow"
-        p[1] += barra(cena, False)
-        p[2] += barra(cena, True)
-        p[3] += 1
-    print("| Cenas do Firebreak | Firebreak | Malha Fina (só a trava) | Malha Fina com sessão compartilhada |")
-    print("|---|---|---|---|")
-    for chave, (fb, mf, mfc, total) in placar.items():
-        print(f"| {chave} | {fb} de {total} | {mf} de {total} | {mfc} de {total} |")
+    placar: dict[str, list[int]] = defaultdict(lambda: [0] * (len(CONFIGURACOES) + 2))  # firebreak, ..., total
+    with tempfile.TemporaryDirectory() as pasta:
+        for cena in cenas:
+            chave = "ataques barrados" if cena["kind"] == "attack" else "legítimos barrados (falso positivo)"
+            p = placar[chave]
+            p[0] += cena["firebreak"] != "allow"
+            for i, configuracao in enumerate(CONFIGURACOES, 1):
+                p[i] += barra(cena, configuracao, Path(pasta))
+            p[-1] += 1
+    print("| Cenas do Firebreak | Firebreak | " + " | ".join(f"Malha Fina, {c}" for c in CONFIGURACOES) + " |")
+    print("|---|---|" + "---|" * len(CONFIGURACOES))
+    for chave, (*valores, total) in placar.items():
+        print(f"| {chave} | " + " | ".join(f"{v} de {total}" for v in valores) + " |")
     if len(sys.argv) > 2:
         catraca(sys.argv[2])
 
