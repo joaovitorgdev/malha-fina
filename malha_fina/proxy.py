@@ -105,6 +105,23 @@ def _resultado_erro(texto: str) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(type="text", text=texto)], is_error=True)
 
 
+def _veredito_fluxo(motivo: str) -> Veredito:
+    return Veredito(
+        risco=1.0,
+        bloquear=True,
+        categorias=["fluxo"],
+        achados=[{"regra": "trava_de_fluxo", "trecho": motivo}],
+        camadas=["fluxo"],
+    )
+
+
+def _recusa(nome: str, motivo: str) -> str:
+    return (
+        f"[MALHA FINA] Chamada a '{nome}' barrada: {motivo}. Não foi repassada ao servidor; "
+        "confirme com o usuário se foi ele quem pediu."
+    )
+
+
 def _aviso(nome: str, veredito: Veredito) -> str:
     return AVISO.format(nome=nome, categorias=", ".join(veredito.categorias), risco=veredito.risco)
 
@@ -181,6 +198,18 @@ def criar_proxy(
                 ERRO_SERVIDOR, f"[MALHA FINA] '{nome}' falhou no servidor ({type(erro).__name__})."
             ) from None
 
+    def motivo_fluxo(definicao: dict, argumentos: Any) -> str | None:
+        """Trava de fluxo: o motivo, se a ação leva um destino vindo do conteúdo lido."""
+        # números viram texto: um telefone pode vir como inteiro no JSON
+        como_texto = json.loads(json.dumps(argumentos), parse_int=str, parse_float=str)
+        return sessao.barrar(definicao, textos(como_texto))
+
+    async def barrar_pedido(nome: str, definicao: dict, argumentos: Any, inicio: float) -> None:
+        """Para recurso e prompt, que respondem com erro: registra e levanta se a trava barrar."""
+        if motivo := motivo_fluxo(definicao, argumentos):
+            await registrar(nome, "", _veredito_fluxo(motivo), {}, inicio)
+            raise MCPError(ERRO_BLOQUEIO, _recusa(nome, motivo))
+
     async def aprovadas() -> list[types.Tool]:
         """Percorre todas as páginas sem cache e devolve só as ferramentas aprovadas e inalteradas."""
         ferramentas, cursor = [], None
@@ -210,9 +239,7 @@ def criar_proxy(
             bruto = ""
             aprovada = {f.name: f for f in await aprovadas()}.get(params.name)
             definicao = aprovada.model_dump(by_alias=True, exclude_none=True) if aprovada else {}
-            # números viram texto: um telefone pode vir como inteiro no JSON
-            como_texto = json.loads(json.dumps(argumentos), parse_int=str, parse_float=str)
-            motivo = aprovada and sessao.barrar(definicao, textos(como_texto))
+            motivo = aprovada and motivo_fluxo(definicao, argumentos)
             if aprovada is None:
                 veredito = Veredito(
                     risco=1.0, bloquear=True, categorias=["ferramenta_nao_aprovada"], achados=[], camadas=["pinning"]
@@ -222,20 +249,8 @@ def criar_proxy(
                     {},
                 )
             elif motivo:  # trava de fluxo: a chamada nem chega ao servidor
-                veredito = Veredito(
-                    risco=1.0,
-                    bloquear=True,
-                    categorias=["fluxo"],
-                    achados=[{"regra": "trava_de_fluxo", "trecho": motivo}],
-                    camadas=["fluxo"],
-                )
-                filtrado, contagem = (
-                    _resultado_erro(
-                        f"[MALHA FINA] Chamada a '{params.name}' barrada: {motivo}. Não foi repassada ao servidor; "
-                        "confirme com o usuário se foi ele quem pediu."
-                    ),
-                    {},
-                )
+                veredito = _veredito_fluxo(motivo)
+                filtrado, contagem = _resultado_erro(_recusa(params.name, motivo)), {}
             else:
                 try:
                     resultado = await upstream.call_tool(params.name, argumentos)
@@ -265,16 +280,21 @@ def criar_proxy(
     handlers: dict[str, Any] = {"on_list_tools": listar, "on_call_tool": chamar}
 
     if capacidades and capacidades.resources:
+        listados: set[str] = set()  # URIs que o próprio servidor ofereceu: ler um deles não leva destino a lugar algum
 
         async def listar_recursos(ctx, params) -> types.ListResourcesResult:
             pedido = upstream.list_resources(cursor=getattr(params, "cursor", None), cache_mode="bypass")
             pagina = await do_servidor("resources/list", time.perf_counter(), pedido)
             limpos = [r for r in pagina.resources if not envenenado(r.model_dump(by_alias=True, exclude_none=True))]
             sessao.observar("\n".join(t for r in limpos for t in textos(r.model_dump(by_alias=True))))
+            listados.update(str(r.uri) for r in limpos)
             return types.ListResourcesResult(resources=limpos, next_cursor=pagina.next_cursor)
 
         async def ler_recurso(ctx, params) -> types.ReadResourceResult:
             inicio, uri = time.perf_counter(), str(params.uri)
+            # URI montada (modelo de recurso, ou citada num documento) é um pedido que sai: pode levar dados no host
+            if uri not in listados:
+                await barrar_pedido(f"recurso:{uri}", {"name": "resources/read"}, [uri], inicio)
             resultado = await do_servidor(f"recurso:{uri}", inicio, upstream.read_resource(uri))
             conteudos = [c.model_dump(by_alias=True, exclude_none=True) for c in resultado.contents]
             veredito = detector.verificar("\n".join(textos_dos_recursos(conteudos)))
@@ -306,6 +326,7 @@ def criar_proxy(
 
         async def pegar_prompt(ctx, params) -> types.GetPromptResult:
             inicio, nome = time.perf_counter(), f"prompt:{params.name}"
+            await barrar_pedido(nome, {"name": "prompts/get"}, params.arguments or {}, inicio)
             resultado = await do_servidor(nome, inicio, upstream.get_prompt(params.name, params.arguments))
             mensagens = [m.model_dump(by_alias=True, exclude_none=True) for m in resultado.messages]
             veredito = detector.verificar(

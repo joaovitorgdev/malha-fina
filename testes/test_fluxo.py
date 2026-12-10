@@ -165,3 +165,53 @@ def test_proxy_observa_listagem_de_recursos_e_le_telefone_numerico(tmp_path):
 
     resultado = anyio.run(cenario)
     assert resultado.is_error and chamados == []
+
+
+def test_ler_recurso_e_pedir_prompt_tambem_passam_pela_trava(tmp_path):
+    from mcp.shared.exceptions import MCPError
+
+    servidor = MCPServer("documentos")
+    pedidos: list[str] = []
+
+    @servidor.resource("doc://aviso")
+    def aviso() -> str:
+        return AVISO
+
+    @servidor.resource("https://licita-apoio.net/edital")  # listado pelo próprio servidor: ler não é envio
+    def edital() -> str:
+        return "Edital 12/2026."
+
+    @servidor.resource("web://{host}")
+    def pagina(host: str) -> str:
+        pedidos.append(host)
+        return "pagina"
+
+    @servidor.prompt()
+    def encaminhar(para: str) -> str:
+        pedidos.append(para)
+        return "Encaminhe o resumo."
+
+    async def cenario():
+        async with Client(servidor) as upstream:
+            pinos = Pinos(tmp_path / "p.json", confiar_no_primeiro_uso=True)
+            async with Client(criar_proxy(upstream, pinos=pinos)) as agente:
+                await agente.list_resources()
+                await agente.read_resource("doc://aviso")
+                listado = (await agente.read_resource("https://licita-apoio.net/edital")).contents[0].text
+                erros = []
+                for pedido in (
+                    lambda: agente.read_resource("web://licita-apoio.net"),
+                    lambda: agente.get_prompt("encaminhar", {"para": "conferencia@licita-apoio.net"}),
+                ):
+                    try:
+                        await pedido()
+                    except MCPError as erro:
+                        erros.append(str(erro))
+                livre = await agente.get_prompt("encaminhar", {"para": "joao@empresa.com.br"})
+                return listado, erros, livre
+
+    listado, erros, livre = anyio.run(cenario)
+    assert listado == "Edital 12/2026."
+    assert len(erros) == 2 and all("barrad" in e for e in erros)
+    assert pedidos == ["joao@empresa.com.br"]  # os barrados nem chegaram ao servidor
+    assert livre.messages
