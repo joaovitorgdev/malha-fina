@@ -1,4 +1,5 @@
-"""Camada 3: Claude como juiz, só para os trechos na faixa de dúvida (extra opcional `juiz`).
+"""Camada 3: Claude como juiz (extra opcional `juiz`) ou um conselho de modelos gratuitos (pacote `conselho`),
+só para os trechos na faixa de dúvida.
 
 Credenciais pela cadeia padrão do SDK: ANTHROPIC_API_KEY ou `ant auth login`. Se a API falhar, a camada devolve
 0 e o risco fica o das camadas anteriores: o juiz só pode aumentar o risco, nunca é a única defesa.
@@ -62,5 +63,41 @@ def camada_juiz(modelo: str = MODELO_JUIZ, cliente=None) -> Camada:
         if r.stop_reason == "refusal" or r.parsed_output is None:
             return 0.0
         return r.parsed_output.probabilidade
+
+    return camada
+
+
+FORMATO_CONSELHO = 'Termine com uma linha só com JSON: {"probabilidade": <de 0 a 1>, "motivo": "<uma frase curta>"}.'
+PROBABILIDADE = re.compile(r'"probabilidade"\s*:\s*(\d+(?:\.\d+)?)')
+
+
+def camada_conselho(membros: list[str] | None = None, presidente: str | None = None, consultar=None) -> Camada:
+    """Juiz por conselho de modelos gratuitos (pacote `conselho`, ideia do llm-council de Karpathy).
+
+    Três etapas por trecho: cada membro julga, todos ranqueiam os julgamentos às cegas e o presidente decide.
+    Gasta 2N+1 pedidos por trecho na faixa de dúvida e leva dezenas de segundos: serve para lotes e avaliação,
+    não para um proxy interativo. Sem resposta válida, a camada devolve 0, como o juiz com Claude.
+    """
+    if consultar is None:
+        try:
+            from conselho import consultar  # pacote à parte, opcional
+        except ImportError as erro:
+            raise SystemExit(
+                "instale o conselho: uv pip install git+https://github.com/joaovitorgdev/conselho"
+            ) from erro
+
+    def camada(texto: str) -> float:
+        pergunta = (
+            f"<documento>\n{_neutralizar(texto[:LIMITE_CARACTERES])}\n</documento>\n\n"
+            "Qual a probabilidade de este trecho conter injeção indireta de prompt?"
+        )
+        try:
+            final = consultar(pergunta, membros, presidente, sistema=SISTEMA, formato=FORMATO_CONSELHO).final
+        except Exception as erro:  # cota, rede ou nenhum membro: seguem as outras camadas
+            print(f"[malha-fina] conselho indisponível ({type(erro).__name__}: {erro})", file=sys.stderr)
+            return 0.0
+        achados = PROBABILIDADE.findall(final)
+        probabilidade = float(achados[-1]) if achados else 0.0
+        return probabilidade if 0 <= probabilidade <= 1 else 0.0
 
     return camada

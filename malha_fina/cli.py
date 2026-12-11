@@ -31,6 +31,10 @@ def _detector(args):
         from malha_fina.juiz import camada_juiz
 
         juiz = camada_juiz(args.juiz_modelo)
+    elif args.conselho:
+        from malha_fina.juiz import camada_conselho
+
+        juiz = camada_conselho()
     return Detector(modelo=modelo, juiz=juiz)
 
 
@@ -194,7 +198,14 @@ def _opcoes_detector(p: argparse.ArgumentParser) -> None:
     g.add_argument(
         "--modelo", nargs="?", const=MODELO_PADRAO, help=f"camada 2 do Hugging Face (padrão {MODELO_PADRAO})"
     )
-    p.add_argument("--juiz", action="store_true", help="camada 3: Claude julga os casos de dúvida (extra juiz)")
+    j = p.add_mutually_exclusive_group()
+    j.add_argument("--juiz", action="store_true", help="camada 3: Claude julga os casos de dúvida (extra juiz)")
+    j.add_argument(
+        "--conselho",
+        action="store_true",
+        help="camada 3: conselho de modelos gratuitos julga os casos de dúvida (pacote conselho; membros em "
+        "CONSELHO_MEMBROS). Lento: para lotes e avaliação",
+    )
     p.add_argument("--juiz-modelo", default=MODELO_JUIZ, help=f"modelo do juiz (padrão {MODELO_JUIZ})")
 
 

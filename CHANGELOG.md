@@ -2,6 +2,9 @@
 
 ## Não lançado
 
+### Juiz
+- `--conselho`: a camada 3 pode ser um conselho de modelos gratuitos (pacote `conselho`, ideia do llm-council de Karpathy) em vez do Claude. Opcional, sem custo, lento; ainda não medido nos testes cego e final.
+
 ### Avaliação
 - Comparação com outras travas de proveniência (`dados/comparacao/`): Firebreak, catraca e AgentTaint nos casos da Malha Fina e a Malha Fina nas suítes do Firebreak e do catraca, com as decisões de cada um pelo próprio runner. Nenhum código da trava mudou. Fora de casa, a Malha Fina barra menos ataques (38 de 74 e 83 de 160) e menos envios legítimos (21 de 220 e 0 de 30).
 - O README deixa explícito que os zeros da trava valem com documento e envio no mesmo servidor, e lista IBAN, conta e nomes como destinos que ela não reconhece.

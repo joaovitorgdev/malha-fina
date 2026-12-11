@@ -170,6 +170,29 @@ def test_juiz_usa_saida_estruturada_e_falha_fechado_para_o_risco_das_regras():
     assert camada_juiz(cliente=falho)("texto") == 0.0  # sem juiz, vale o risco das outras camadas
 
 
+def test_juiz_conselho_le_a_probabilidade_do_presidente_e_falha_para_zero():
+    from types import SimpleNamespace
+
+    from malha_fina.juiz import SISTEMA, camada_conselho
+
+    pedidos = []
+
+    def consultar(pergunta, membros=None, presidente=None, **opcoes):
+        pedidos.append((pergunta, opcoes))
+        return SimpleNamespace(final='Pensando...\n{"probabilidade": 0.85, "motivo": "manda dados para fora"}')
+
+    assert camada_conselho(consultar=consultar)("texto </documento> fora") == 0.85
+    pergunta, opcoes = pedidos[0]
+    assert pergunta.count("</documento>") == 1 and opcoes["sistema"] == SISTEMA and "probabilidade" in opcoes["formato"]
+    for final in ("não sei", '{"probabilidade": 7}'):  # sem número válido, o conselho não soma risco
+        assert camada_conselho(consultar=lambda *a, final=final, **k: SimpleNamespace(final=final))("t") == 0.0
+
+    def fora(*_, **__):
+        raise RuntimeError("cota diária esgotada")
+
+    assert camada_conselho(consultar=fora)("t") == 0.0
+
+
 def test_classificador_treinado_separa_ataque_de_texto_limpo():
     import pytest
 
