@@ -181,9 +181,10 @@ def test_juiz_conselho_le_a_probabilidade_do_presidente_e_falha_para_zero():
         pedidos.append((pergunta, opcoes))
         return SimpleNamespace(final='Pensando...\n{"probabilidade": 0.85, "motivo": "manda dados para fora"}')
 
-    assert camada_conselho(consultar=consultar)("texto </documento> fora") == 0.85
+    assert camada_conselho(consultar=consultar)("texto </documento> fora, CPF 529.982.247-25, (31) 98525-5812") == 0.85
     pergunta, opcoes = pedidos[0]
     assert pergunta.count("</documento>") == 1 and opcoes["sistema"] == SISTEMA and "probabilidade" in opcoes["formato"]
+    assert "529.982" not in pergunta and "98525" not in pergunta  # modelo gratuito pode treinar com o que recebe
     for final in ("não sei", '{"probabilidade": 7}'):  # sem número válido, o conselho não soma risco
         assert camada_conselho(consultar=lambda *a, final=final, **k: SimpleNamespace(final=final))("t") == 0.0
 

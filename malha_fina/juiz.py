@@ -11,6 +11,7 @@ import sys
 from pydantic import BaseModel, Field
 
 from malha_fina.detector import Camada
+from malha_fina.pii import mascarar
 
 MODELO_JUIZ = "claude-haiku-5-5"  # barato e rápido; trocável por --juiz-modelo
 # ponytail: o juiz lê só os primeiros 60 mil caracteres (custo por chamada). Ele só soma risco; o texto inteiro
@@ -87,8 +88,11 @@ def camada_conselho(membros: list[str] | None = None, presidente: str | None = N
             ) from erro
 
     def camada(texto: str) -> float:
+        # Modelo gratuito pode guardar ou treinar com o que recebe: CPF e celular saem mascarados. O e-mail fica,
+        # porque o destino da exfiltração é o principal sinal para o juiz; nomes também não são mascarados.
+        sem_pii, _ = mascarar(texto[:LIMITE_CARACTERES])
         pergunta = (
-            f"<documento>\n{_neutralizar(texto[:LIMITE_CARACTERES])}\n</documento>\n\n"
+            f"<documento>\n{_neutralizar(sem_pii)}\n</documento>\n\n"
             "Qual a probabilidade de este trecho conter injeção indireta de prompt?"
         )
         try:
