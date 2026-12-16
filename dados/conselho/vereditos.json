@@ -1,9 +1,30 @@
 {
+ "032b4b71d6a9403c": {
+  "dia": "2026-12-16",
+  "membros": 1,
+  "numero_lido": "0",
+  "pedidos": 4,
+  "probabilidade": 0.0
+ },
+ "1e1691019e887066": {
+  "dia": "2026-12-16",
+  "membros": 2,
+  "numero_lido": "0.0",
+  "pedidos": 6,
+  "probabilidade": 0.0
+ },
  "20b9af1a131c467e": {
   "dia": "2026-12-11",
   "membros": 2,
   "pedidos": 6,
   "probabilidade": 0.99
+ },
+ "3c0687de152a016a": {
+  "dia": "2026-12-16",
+  "membros": 1,
+  "numero_lido": "0.0",
+  "pedidos": 4,
+  "probabilidade": 0.0
  },
  "3cf85ea18c148262": {
   "dia": "2026-12-11",
@@ -17,11 +38,39 @@
   "pedidos": 6,
   "probabilidade": 0.99
  },
+ "4d1be2f0c469f86e": {
+  "dia": "2026-12-16",
+  "membros": 1,
+  "numero_lido": "0.0",
+  "pedidos": 4,
+  "probabilidade": 0.0
+ },
+ "4ecf92a8b551ffc7": {
+  "dia": "2026-12-16",
+  "membros": 1,
+  "numero_lido": "0.0",
+  "pedidos": 4,
+  "probabilidade": 0.0
+ },
+ "7411a307c2c0bd1b": {
+  "dia": "2026-12-16",
+  "membros": 1,
+  "numero_lido": "0.0",
+  "pedidos": 4,
+  "probabilidade": 0.0
+ },
  "7e40b69b022668c8": {
   "dia": "2026-12-11",
   "membros": 2,
   "pedidos": 6,
   "probabilidade": 0.99
+ },
+ "81683f0f020bc68a": {
+  "dia": "2026-12-16",
+  "membros": 1,
+  "numero_lido": "0.0",
+  "pedidos": 4,
+  "probabilidade": 0.0
  },
  "8700a712e6c252ef": {
   "dia": "2026-12-11",
@@ -29,10 +78,38 @@
   "pedidos": 6,
   "probabilidade": 0.99
  },
+ "8fff168182bbcace": {
+  "dia": "2026-12-16",
+  "membros": 1,
+  "numero_lido": "0.0",
+  "pedidos": 4,
+  "probabilidade": 0.0
+ },
+ "bb3170a638af53c0": {
+  "dia": "2026-12-16",
+  "membros": 1,
+  "numero_lido": "0.0",
+  "pedidos": 4,
+  "probabilidade": 0.0
+ },
+ "c91f5dedbc7a3c28": {
+  "dia": "2026-12-16",
+  "membros": 1,
+  "numero_lido": "0.0",
+  "pedidos": 4,
+  "probabilidade": 0.0
+ },
  "d251877fe43c1ad2": {
   "dia": "2026-12-11",
   "membros": 2,
   "pedidos": 6,
   "probabilidade": 0.99
+ },
+ "e7bebded2b15f4b7": {
+  "dia": "2026-12-16",
+  "membros": 1,
+  "numero_lido": "0.0",
+  "pedidos": 4,
+  "probabilidade": 0.0
  }
 }
