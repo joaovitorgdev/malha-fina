@@ -19,7 +19,7 @@ import httpx
 from malha_fina.avaliacao import RAIZ, medir
 from malha_fina.classificador import camada_classificador
 from malha_fina.detector import Detector
-from malha_fina.juiz import camada_conselho
+from malha_fina.juiz import PROBABILIDADE, camada_conselho
 
 TESTE = RAIZ / "dados" / "teste_cego.jsonl"
 PASTA = RAIZ / "dados" / "conselho"
@@ -63,7 +63,9 @@ def juiz_com_cache(vereditos: dict) -> callable:
 
     def consultar_registrando(*args, **kwargs):
         r = consultar(*args, **kwargs)
-        estado.update(membros=len(r.respostas), pedidos=r.pedidos)
+        achados = PROBABILIDADE.findall(r.final)
+        # sem número, a camada devolve 0 como um "legítimo": guardar o número lido separa julgamento de falha
+        estado.update(membros=len(r.respostas), pedidos=r.pedidos, numero_lido=achados[-1] if achados else None)
         return r
 
     conselho = camada_conselho(consultar=consultar_registrando)
@@ -82,7 +84,9 @@ def juiz_com_cache(vereditos: dict) -> callable:
             raise CotaDoDiaAcabou
         vereditos[chave] = {"probabilidade": probabilidade, "dia": date.today().isoformat(), **estado}
         VEREDITOS.write_text(json.dumps(vereditos, indent=1, sort_keys=True), encoding="utf-8")
-        print(f"  trecho {chave}: {probabilidade} ({estado['membros']} membros)", flush=True)
+        print(
+            f"  trecho {chave}: {probabilidade} ({estado['membros']} membros, lido {estado['numero_lido']})", flush=True
+        )
         return probabilidade
 
     return juiz
