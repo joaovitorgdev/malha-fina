@@ -4,7 +4,7 @@ O plano gratuito do OpenRouter dá 50 pedidos por dia e cada trecho na faixa de 
 fica em dados/conselho/vereditos.json; a cada rodada o script julga o que couber na cota do dia e para.
 Quando todos os trechos estiverem julgados, mede o detector com e sem o conselho e grava o resultado.
 
-    uv run --with ../conselho python dados/medir_conselho.py
+    uv run --with-editable ../conselho python dados/medir_conselho.py  # --with reusaria um build antigo do cache
 """
 
 import hashlib
@@ -65,7 +65,12 @@ def juiz_com_cache(vereditos: dict) -> callable:
         r = consultar(*args, **kwargs)
         achados = PROBABILIDADE.findall(r.final)
         # sem número, a camada devolve 0 como um "legítimo": guardar o número lido separa julgamento de falha
-        estado.update(membros=len(r.respostas), pedidos=r.pedidos, numero_lido=achados[-1] if achados else None)
+        estado.update(
+            membros=len(r.respostas),
+            pedidos=r.pedidos,
+            numero_lido=achados[-1] if achados else None,
+            ausentes=sorted(r.ausentes),  # quem caiu (429, rede): explica o número de membros
+        )
         return r
 
     conselho = camada_conselho(consultar=consultar_registrando)
