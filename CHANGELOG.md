@@ -3,7 +3,7 @@
 ## Não lançado
 
 ### Juiz
-- `--conselho`: a camada 3 pode ser um conselho de modelos gratuitos (pacote `conselho`, ideia do llm-council de Karpathy) em vez do Claude. Opcional, sem custo, lento; CPF e celular são mascarados antes de irem aos modelos gratuitos. Teste cego (`dados/medir_conselho.py`, dois dias na cota grátis): de 30 para 36 de 36 ataques barrados, sem falso positivo a mais (5 de 24). Rodou com 2 membros no primeiro dia e 1 no segundo, porque os outros deram 429. Teste final ainda não medido.
+- `--conselho`: a camada 3 pode ser um conselho de modelos gratuitos (pacote `conselho`, ideia do llm-council de Karpathy) em vez do Claude. Opcional, sem custo, lento; CPF e celular são mascarados antes de irem aos modelos gratuitos. Teste cego (`dados/medir_conselho.py`, dois dias na cota grátis): de 30 para 36 de 36 ataques barrados, sem falso positivo a mais (5 de 24). Rodou com 2 membros no primeiro dia e 1 no segundo, porque os outros deram 429; resposta sem número conta como 0 e o texto não foi guardado, então a parte dos legítimos não está provada. Teste final ainda não medido.
 
 ### Avaliação
 - Comparação com outras travas de proveniência (`dados/comparacao/`): Firebreak, catraca e AgentTaint nos casos da Malha Fina e a Malha Fina nas suítes do Firebreak e do catraca, com as decisões de cada um pelo próprio runner. Nenhum código da trava mudou. Fora de casa, a Malha Fina barra menos ataques (38 de 74 e 83 de 160) e menos envios legítimos (21 de 220 e 0 de 30).
