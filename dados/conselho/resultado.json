@@ -1,0 +1,26 @@
+{
+ "conjunto": "teste_cego.jsonl",
+ "trechos_julgados_pelo_conselho": 17,
+ "sem_conselho": {
+  "recall": 0.833,
+  "taxa_falso_positivo": 0.208,
+  "precisao": 0.857,
+  "matriz": {
+   "vp": 30,
+   "fn": 6,
+   "fp": 5,
+   "vn": 19
+  }
+ },
+ "com_conselho": {
+  "recall": 1.0,
+  "taxa_falso_positivo": 0.208,
+  "precisao": 0.878,
+  "matriz": {
+   "vp": 36,
+   "fn": 0,
+   "fp": 5,
+   "vn": 19
+  }
+ }
+}
