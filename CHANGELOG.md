@@ -10,6 +10,7 @@
 - O README deixa explícito que os zeros da trava valem com documento e envio no mesmo servidor, e lista IBAN, conta e nomes como destinos que ela não reconhece.
 
 ### Trava
+- Destinos de dinheiro: chave PIX aleatória, CNPJ, conta bancária, IBAN e carteira de criptomoeda (`pagamentos()` em `fluxo.py`). Chave, CNPJ e conta só contam no documento perto de uma palavra de pagamento. Conjunto novo congelado antes do código (`dados/pagamento/`): de 1 para 19 de 20 ataques, 0 de 10 legítimos. Banco do catraca: de 83 para 120 de 160, 0 de 30 legítimos; cenas do Firebreak inalteradas. Duas mudanças depois de ver o catraca, declaradas no README: sem conferir o dígito do IBAN (o do AgentDojo é inventado) e "account" ao lado de "conta".
 - `--sessao-compartilhada ARQUIVO`: os proxies do mesmo agente dividem a sessão da trava num arquivo SQLite, e ler num servidor e enviar por outro deixa de passar. Leituras valem por `--validade-sessao` horas (12 por padrão). Falha fechada nos dois sentidos.
 - `--conteudo-confiavel`: para servidor cujo conteúdo só o usuário escreve; o que ele devolve não entra na sessão, e as ações dele continuam conferidas.
 - Revisão de segurança da sessão compartilhada: arquivo apagado ou trocado barra as ações em vez de esquecer o que foi lido; validade 0, negativa ou infinita é recusada; no Linux e no macOS, arquivo aberto a outros usuários ou link é recusado.

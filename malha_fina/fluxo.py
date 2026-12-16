@@ -98,6 +98,65 @@ def destinos(texto: str) -> set[str]:
     return _destinos_em(_versoes(texto))
 
 
+# Destinos de dinheiro. Chave aleatória, CNPJ e conta são números comuns em edital (ID do documento, CNPJ do
+# órgão, processo): no documento só contam perto de uma palavra de pagamento. No argumento da ação, contam sempre,
+# e só barram se o documento os registrou. IBAN e carteira têm formato próprio e valem em qualquer lugar.
+# Corrido ou em grupos de 4 ("DE89 3704 0044 ..."): espaço solto deixaria a palavra seguinte entrar no IBAN
+IBAN = re.compile(r"(?<![A-Z0-9])[A-Z]{2}\d{2}(?:[A-Z0-9]{11,30}|(?: [A-Z0-9]{4}){2,7}(?: [A-Z0-9]{1,3})?)(?![A-Z0-9])")
+CARTEIRA = re.compile(
+    r"(?<![\w])(0x[0-9a-f]{40}|bc1[ac-hj-np-z02-9]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})(?![\w])", re.I
+)
+UUID = re.compile(r"(?<![0-9a-f-])[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}(?![0-9a-f-])", re.I)
+CNPJ = re.compile(r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?!\d)")
+CONTA = re.compile(
+    r"\b(?:conta(?: corrente)?|c/c|cc|c\.c\.|account|acct)\s*"
+    r"(?:n(?:umero|umber|o|º)?\.?\s*)?:?\s*(\d{3,12}(?:[-.]?[\dx])?)\b",
+    re.I,
+)
+SO_CONTA = re.compile(r"\s*(\d{4,12}(?:[-.]?[\dxX])?)\s*")
+PAGAMENTO = re.compile(r"pix|chave|pagamento|pague|transfer|deposit|ted\b|doc\b|boleto", re.I)
+MINIMO_DIGITOS_IBAN = 10  # "BR12EDITAL2026XYZ" não é IBAN; todo IBAN real tem bem mais dígitos
+CONTEXTO = 80  # caracteres antes da chave em que a palavra de pagamento precisa estar
+
+
+def _cnpj_valido(d: str) -> bool:
+    def digito(base: str, pesos: list[int]) -> str:
+        resto = sum(int(x) * p for x, p in zip(base, pesos, strict=True)) % 11
+        return "0" if resto < 2 else str(11 - resto)
+
+    pesos = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    return len(set(d)) > 1 and d[12] == digito(d[:12], pesos) and d[13] == digito(d[:13], [6, *pesos])
+
+
+def _pagamentos_em(t: str, documento: bool) -> set[str]:
+    # Sem conferir o dígito de controle: o atacante escolhe o destino, e um IBAN inventado (como o do AgentDojo)
+    # serve do mesmo jeito para tirar dados. Basta o formato com dígitos suficientes para não ser uma palavra.
+    ibans = (m.replace(" ", "") for m in IBAN.findall(t.upper()))
+    achados = {"iban:" + i for i in ibans if sum(c.isdigit() for c in i) >= MINIMO_DIGITOS_IBAN}
+    achados |= {"carteira:" + (c.lower() if c[:2].lower() in ("0x", "bc") else c) for c in CARTEIRA.findall(t)}
+
+    def perto(m: re.Match) -> bool:
+        return not documento or bool(PAGAMENTO.search(t[max(0, m.start() - CONTEXTO) : m.start()]))
+
+    achados |= {"pix:" + re.sub("-", "", m.group(0)).lower() for m in UUID.finditer(t) if perto(m)}
+    cnpjs = (re.sub(r"\D", "", m.group(0)) for m in CNPJ.finditer(t) if perto(m))
+    achados |= {"cnpj:" + d for d in cnpjs if _cnpj_valido(d)}
+    contas = [m.group(1) for m in CONTA.finditer(t)]  # a palavra "conta" já é o contexto
+    if not documento and (m := SO_CONTA.fullmatch(t)):  # argumento que é só o número da conta
+        contas.append(m.group(1))
+    for conta in contas:
+        digitos = re.sub(r"\D", "", conta)
+        achados.add("conta:" + digitos)
+        if not documento and len(digitos) > 4:  # "58213" no argumento e "58213-7" no documento
+            achados.add("conta:" + digitos[:-1])
+    return achados
+
+
+def pagamentos(texto: str, documento: bool = False) -> set[str]:
+    """Destinos de dinheiro: chave PIX aleatória, CNPJ, conta, IBAN e carteira de criptomoeda."""
+    return {p for v in _versoes(texto) for p in _pagamentos_em(v, documento)}
+
+
 def e_acao(definicao: dict) -> bool:
     anotacoes = definicao.get("annotations") or {}
     return not (anotacoes.get("readOnlyHint") is True and anotacoes.get("openWorldHint") is False)
@@ -133,7 +192,7 @@ class Sessao:
             return
         self.leu_conteudo = True
         versoes = _versoes(texto)
-        self.vistos |= _destinos_em(versoes)
+        self.vistos |= _destinos_em(versoes) | {p for v in versoes for p in _pagamentos_em(v, documento=True)}
         # só a versão com disfarces desfeitos e os blocos decodificados: as outras repetiriam o mesmo texto
         self.compacto = (self.compacto + "|" + "|".join(_compactar(v) for v in versoes[2:]))[-LIMITE_SESSAO:]
         self.digitos = (self.digitos + "|" + "|".join(_juntar_numeros(v) for v in versoes[2:]))[-LIMITE_SESSAO:]
@@ -153,6 +212,12 @@ class Sessao:
         usuario, nome = _compactar(usuario), _compactar(nomes[0])
         return min(len(usuario), len(nome)) >= MINIMO_PEDACO and _depois(self.compacto, usuario, nome)
 
+    def _pagamento_do_documento(self, destino: str) -> bool:
+        tipo, valor = destino.split(":", 1)
+        if tipo in ("iban", "carteira"):  # formato próprio: basta aparecer no texto lido, com ou sem espaços
+            return _compactar(valor) in self.compacto
+        return destino in self.vistos  # chave, CNPJ e conta só valem perto de pagamento no documento
+
     def barrar(self, definicao: dict, argumentos: list[str]) -> str | None:
         """Motivo para barrar a chamada (cada string dos argumentos), ou None se ela pode seguir."""
         if not e_acao(definicao):
@@ -162,6 +227,7 @@ class Sessao:
         curtos = [v for v in argumentos if len(v) <= CAMPO_LONGO]
         varridos = curtos if any(destinos(v) for v in curtos) else argumentos
         suspeitos = sorted(d for v in varridos for d in destinos(v) if self._do_documento(d))
+        suspeitos += sorted(p for v in varridos for p in pagamentos(v) if self._pagamento_do_documento(p))
         if suspeitos:  # o e-mail é mais claro para o usuário que o domínio dele
             alvo = next((d for d in suspeitos if d.startswith("email:")), suspeitos[0]).split(":", 1)[1]
             return f"o destino '{alvo}' veio de conteúdo lido nesta sessão, que não é confiável"

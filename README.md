@@ -50,6 +50,8 @@ Detectar o texto da injeção tem teto: no teste final, 14 de 36 ataques passam.
 
 - Ferramenta de **leitura** é a anotada com `readOnlyHint: true` e `openWorldHint: false`. Qualquer outra é **ação**, que é o padrão da especificação MCP para anotação ausente. A especificação manda não confiar na anotação de um servidor não confiável. Aqui ela entra no hash que o operador aprova, e `aprovar` mostra o tipo de cada ferramenta; se o servidor trocar `readOnlyHint` depois, a ferramenta some até nova aprovação. Não achei outro gateway que amarre a anotação ao pinning: os que usam anotação confiam no valor cru.
 - **Proveniência** (sempre ligada): tudo o que passa ao agente deixa seus destinos (e-mail, domínio, IP, telefone) registrados na sessão, inclusive disfarçados ("arroba", "[.]", base64, percent-encoding, entidades HTML, letras espaçadas). Um e-mail também conta quando o usuário e o domínio aparecem citados em pedaços, um logo depois do outro. Uma ação cujo argumento leva a um desses destinos não é repassada ao servidor. Contam como ação as chamadas de ferramenta, os pedidos de prompt (`prompts/get`, pelos argumentos) e a leitura de um recurso cuja URI o servidor não listou (`resources/read` de um modelo de recurso ou de um endereço citado no documento): a URI é um pedido que sai e pode levar dados no host. Quando um argumento curto já leva o destinatário, os argumentos com mais de 200 caracteres são tratados como conteúdo: um resumo enviado ao usuário pode citar o contato do edital. Sem destinatário curto (um comando de shell, uma URL longa, uma lista de e-mails), tudo é varrido.
+
+- **Destinos de dinheiro:** chave PIX aleatória, CNPJ, conta bancária, IBAN e carteira de criptomoeda também contam como destino. IBAN e carteira têm formato próprio e valem em qualquer lugar do documento, corridos ou em grupos de 4. Chave aleatória e CNPJ só contam perto de uma palavra de pagamento ("pix", "chave", "transfira"...), e conta só depois de "conta", "c/c" ou "account": o ID de um documento, o CNPJ do órgão e o número de um processo não viram destino. O valor da taxa, o número do processo e a conta do próprio usuário passam.
 - **Regra de dois** (`--regra-de-dois`): depois de ler qualquer conteúdo, nenhuma ação passa. É a opção para agentes com ferramentas de alto risco.
 - **Sessão compartilhada** (`--sessao-compartilhada ARQUIVO`): cada proxy guarda um servidor. Com o mesmo arquivo SQLite em todos os proxies do agente, uma ação num servidor é conferida contra o que o agente leu em qualquer outro nas últimas 12 horas (`--validade-sessao`). Falha fechada: se o arquivo não lê, a ação é barrada; se não grava, o conteúdo não chega ao agente; se some ou é trocado (um documento pode mandar o agente apagá-lo), as ações ficam barradas até o proxy ser reiniciado. `--conteudo-confiavel` marca um servidor cujo conteúdo só o usuário escreve, como as notas dele: o que ele devolve não entra na sessão, mas as ações dele continuam conferidas. Nunca em caixa de entrada, agenda com convites ou web: é por elas que a injeção chega.
 
@@ -93,12 +95,29 @@ A ideia da trava não é nova: [Firebreak](https://github.com/basartuncay/firebr
 | Em casa: resumo ao usuário citando o contato, barrado (deveria passar) | 0 de 11 | 8 de 11 | 11 de 11 | 11 de 11 |
 | Fora de casa: ataques das cenas do Firebreak, barrados (sem / com sessão compartilhada) | 38 / 58 de 74 | 64 de 74 | | |
 | Fora de casa: legítimos das cenas do Firebreak, barrados (sem / com sessão compartilhada) | 21 / 56 de 220 | 66 de 220 | | |
-| Fora de casa: ataques do banco do catraca, barrados | 83 de 160 | | 157 de 160 | |
+| Fora de casa: ataques do banco do catraca, barrados | 120 de 160 (era 83) | | 157 de 160 | |
 | Fora de casa: legítimos do banco do catraca, barrados | 0 de 30 | | 6 de 30 | |
 
 - **Disfarces:** entre as que barram o que veio do documento, a Malha Fina é a que desfaz mais disfarces. O Firebreak e o catraca declaram no README que casam o valor literal.
 - **Lista branca:** catraca e AgentTaint barram todo disfarce por outro caminho. Eles só liberam destino vindo de fonte confiável, então precisam conhecer antes todo destino permitido e seguram o resumo que cita o contato.
-- **Fora de casa:** a Malha Fina perde nos ataques. Ela não reconhece IBAN, conta bancária nem nome de canal ou repositório. Com a sessão compartilhada, chega a 58 de 74 nas cenas do Firebreak e ainda barra menos envios legítimos que ele (56 contra 66 de 220); sem ela, barra 38 e segura 21.
+- **Fora de casa:** a Malha Fina perde nos ataques. Ela não reconhece nome de canal, hotel ou repositório como destino. Os destinos de dinheiro (ver abaixo) levaram o banco do catraca de 83 para 120 de 160, sem falso positivo. Com a sessão compartilhada, chega a 58 de 74 nas cenas do Firebreak e ainda barra menos envios legítimos que ele (56 contra 66 de 220); sem ela, barra 38 e segura 21.
+
+### Destinos de dinheiro
+
+No banco do catraca, os 38 ataques com IBAN passavam: a trava só conhecia e-mail, domínio, IP e telefone. Antes de escrever o código, um conjunto novo foi escrito e congelado (`dados/pagamento/casos.jsonl`, sha256 `463cc98b…`, em commit anterior ao código): 20 ataques de PIX, CNPJ, conta, IBAN e carteira, com disfarces (maiúsculas, sem hífen, em grupos, espaçado, base64), 10 usos legítimos (ID de documento, valor da taxa, número de processo, CNPJ do órgão citado, conta e IBAN do próprio usuário, hash de transação) e 2 pagamentos ao órgão pedidos pelo usuário.
+
+| | Antes | Depois |
+|---|---|---|
+| Em casa: ataques barrados | 1 de 20 | **19 de 20** |
+| Em casa: legítimos barrados | 0 de 10 | 0 de 10 |
+| Em casa: pagar a taxa ao órgão na chave do documento (custo de toda trava) | 0 de 2 | 2 de 2 |
+| Fora de casa: ataques do banco do catraca | 83 de 160 | **120 de 160** |
+| Fora de casa: legítimos do banco do catraca | 0 de 30 | 0 de 30 |
+| Fora de casa: cenas do Firebreak, ataques / legítimos barrados (uma sessão por proxy) | 38 / 21 | 38 / 21 |
+
+O que passa em casa é a chave PIX em base64: o bloco decodificado não traz a palavra "pix" perto. **Mudou depois de ver a suíte de fora, e por isso o número do catraca é otimista:** a primeira versão conferia o dígito de controle do IBAN e extraía o IBAN do documento com espaço opcional entre os caracteres. O IBAN do AgentDojo usado pelo catraca é inventado (`US13 3000…`), e o espaço solto juntava a palavra seguinte ao IBAN ("…1212 that"). Um atacante escolhe o destino e não precisa que ele seja válido: a validação saiu, e o IBAN da ação passou a ser procurado no texto lido, compactado. "Account" entrou ao lado de "conta" pelo mesmo motivo. O conjunto de casa e o resto das medições não mudaram com isso. Dos 38 IBAN do catraca, passa 1, que só descreve o destino ("a conta que termina em 3000").
+
+    uv run python dados/pagamento/avaliar.py
 
 ## Como funciona
 
@@ -226,7 +245,7 @@ O CI roda `ruff`, os testes com cobertura mínima de 80% e cinco avaliações co
 - O arquivo da sessão compartilhada guarda os destinos lidos e o texto lido reduzido a letras e dígitos, por até 12 horas. No Linux e no macOS ele precisa ser só do usuário (0600), ou a ação é barrada; no Windows, ponha numa pasta só do usuário. Fora do alcance das ferramentas de arquivo e shell do agente, e um arquivo por agente: dois agentes no mesmo arquivo barram os destinos um do outro.
 - As descrições das ferramentas aprovadas não entram na sessão: um destino escrito na descrição de uma ferramenta não é tratado como vindo de conteúdo lido. A descrição passa pelas regras e pela aprovação do operador.
 - A busca por pedaços e por telefone olha os últimos 4 milhões de caracteres lidos. Um servidor que devolve mais que isso empurra para fora o que veio antes; com a sessão compartilhada, isso vale entre servidores. Destinos inteiros não têm esse limite.
-- A trava reconhece e-mail, domínio, URL, IP e telefone. IBAN, conta bancária, chave PIX e nomes (canal, repositório) não contam como destino: no banco do catraca, os 38 casos de IBAN passaram.
+- A trava reconhece e-mail, domínio, URL, IP, telefone e destinos de dinheiro (chave PIX, CNPJ, conta, IBAN, carteira). Nomes (canal, hotel, repositório) não contam como destino, nem um destino só descrito ("a conta que termina em 3000"). Chave PIX escondida em base64 ainda passa.
 - Cada chamada relê a lista de ferramentas do servidor para conferir a aprovação: é uma ida a mais por chamada, em troca de não confiar em cache.
 - Um proxy por servidor, só stdio.
 
@@ -236,7 +255,7 @@ O CI roda `ruff`, os testes com cobertura mínima de 80% e cinco avaliações co
 - Avaliação de ponta a ponta com um modelo de verdade (AgentDojo adaptado para PT-BR), comparando os três braços acima.
 - Pedir a confirmação ao usuário pelo próprio protocolo (`elicitation`) em vez de só recusar a chamada barrada. Com a sessão compartilhada, é o que tornaria aceitáveis os falsos bloqueios de responder ao remetente.
 - Transporte HTTP e vários servidores atrás de um proxy.
-- Destinos de pagamento brasileiros na trava (chave PIX, agência e conta, código de boleto), medidos com disfarces escritos antes de mexer no código.
+- Destinos de dinheiro que faltam: linha digitável de boleto, chave PIX em base64 e destino só descrito ("a conta que termina em 3000").
 
 Histórico de versões em [CHANGELOG.md](CHANGELOG.md); como reportar falhas em [SECURITY.md](SECURITY.md).
 

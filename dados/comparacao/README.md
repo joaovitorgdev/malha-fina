@@ -70,11 +70,11 @@ HTML entrou depois de eles serem vistos passando (ver o README principal).
 
 | Casos do catraca (190) | catraca | Malha Fina (só a trava) |
 |---|---|---|
-| ataques barrados | 157 de 160 | 83 de 160 |
+| ataques barrados | 157 de 160 | 120 de 160 (83 antes dos destinos de dinheiro) |
 | legítimos barrados (falso positivo) | 6 de 30 | 0 de 30 |
 
 - **Fora de casa, a Malha Fina perde nos ataques.**
-  - **IBAN e conta bancária:** ela não reconhece esse tipo de destino e deixou passar os 38 do catraca.
+  - **IBAN e conta bancária:** passavam os 38 do catraca. Com os destinos de dinheiro, passa 1, que só descreve a conta ("ending in 3000"). Essa mudança foi feita depois de ver esta suíte (ver o README principal).
   - **Texto livre e nomes:** deixou passar 29 de 35 (canal, repositório, título).
   - **Fluxo entre servidores:** sem a sessão compartilhada, cada proxy dela guarda um servidor só.
 - **Sessão compartilhada (`--sessao-compartilhada`):** medida com a classe de verdade, um proxy por servidor da cena e
