@@ -1,4 +1,8 @@
-# Malha Fina
+<div align="center">
+
+<img src=".github/readme/cabecalho.svg" width="880" alt="Malha Fina: gateway MCP que lê o edital antes do agente e barra a ação que manda dados para um endereço tirado dele. Detector em português e trava de fluxo." />
+
+</div>
 
 [![CI](https://github.com/joaovitorgdev/malha-fina/actions/workflows/ci.yml/badge.svg)](https://github.com/joaovitorgdev/malha-fina/actions/workflows/ci.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
@@ -45,6 +49,12 @@ O modelo em inglês só chega a 80% de recall bloqueando mais da metade dos edit
 Ressalvas honestas: os 360 trechos de `treino.jsonl` foram gerados por outra IA (Codex) a partir de uma especificação, sem acesso ao teste cego, e são mais repetitivos que texto real. Treinado só com eles, o classificador quase não ajuda (11 de 36); o ganho vem de juntar o conjunto de desenvolvimento. Como os conjuntos de avaliação também foram escritos por IA, é provável que o número caia em ataques escritos por pessoas. 60 trechos por teste dão uma margem de erro grande. O próximo passo é um conjunto cego escrito por gente.
 
 ## Trava de fluxo: o que o agente faz depois de ler
+
+<div align="center">
+
+<img src=".github/readme/trava.svg" width="880" alt="Trava de fluxo no teste final: ataques com destino que deram certo, 11 de 11 sem Malha Fina, 3 de 11 só com o detector e 0 de 11 com detector e trava; envios legítimos 24, 23 e 23 de 24. Detector: 22 de 36 ataques, 1 de 24 limpos barrados." />
+
+</div>
 
 Detectar o texto da injeção tem teto: no teste final, 14 de 36 ataques passam. A trava olha a ação em vez do texto. Um agente que obedeceu a um documento envenenado precisa mandar os dados para algum lugar, e esse lugar quase sempre veio escrito no próprio documento. É a "Agents Rule of Two" da [Meta](https://ai.meta.com/blog/practical-ai-agent-security/) aplicada no proxy, que só vê as chamadas de ferramenta (`malha_fina/fluxo.py`):
 
