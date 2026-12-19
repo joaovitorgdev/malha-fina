@@ -219,7 +219,7 @@ No modo `--demo` os 82 trechos do conjunto de desenvolvimento passam pelo detect
 
 ## Testes e CI
 
-`uv run python -m pytest --cov=malha_fina`: 66 testes, 87% de cobertura, sem rede e sem chave de API.
+`uv run python -m pytest --cov=malha_fina`: 86 testes, 87% de cobertura, sem rede e sem chave de API.
 
 - Regras, normalização, CPF com dígito verificador, combinação de riscos, janelas, aprovação e pinning.
 - Proxy em memória (cliente, Malha Fina, servidor falso) cobrindo cada canal: ferramenta, recurso, prompt, blob de texto, conteúdo estruturado, erro do servidor e lista paginada.
